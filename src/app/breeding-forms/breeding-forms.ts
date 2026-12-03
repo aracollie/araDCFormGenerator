@@ -3,7 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { RAW_MANE_TYPES, VARIANT_MANE_TYPES } from '../shared/mane-types';
 import { BUILDS, type Build, COMPATIBLE } from '../shared/builds';
 import { escapeBasic, escapeHtml, formatParentBlock } from '../shared/text-utils';
-import { AGA_SPRITE, BOOSTERS, CONSUMABLE_EXTRA_SPOT_WORDS, CONSUMABLE_ROOTS, CONSUMABLE_SUPP_COUNT, createTraitItems, DEFAULT_SUPP_ITEMS, EXTRA_SLOT_OPTIONS, FACTIONS, FormType, LitterMode, OTHER_GROUPS, parentPlaceholder, PotlTo, ROOT_TYPES, SUPP_RULES, TALISMAN_EXTRA_SLOT, TALISMAN_EXTRA_SLOT_CHOICES, TraitItem, withBoldLabels } from './breeding-data';
+import { AGA_SPRITE, BOOSTERS, CONSUMABLE_EXTRA_SPOT_WORDS, CONSUMABLE_ROOTS, CONSUMABLE_SUPP_COUNT, createTraitItems, DEFAULT_SUPP_ITEMS, EXTRA_SLOT_OPTIONS, FACTIONS, FormType, LitterMode, OTHER_GROUPS, parentPlaceholder, PotlTo, ROOT_TYPES, STARTER_SLOT, SUPP_RULES, TALISMAN_EXTRA_SLOT, TALISMAN_EXTRA_SLOT_CHOICES, TraitItem, withBoldLabels } from './breeding-data';
+import { mutationRules } from '../shared/mutations';
 
 
 
@@ -16,7 +17,6 @@ function toggleIn(list: string[], name: string, checked: boolean): string[] {
 @Component({
   imports: [FormsModule],
   selector: 'app-breeding-forms',
-  styleUrl: './breeding-forms.css',
   templateUrl: './breeding-forms.html',
 })
 export class BreedingForms {
@@ -147,6 +147,28 @@ export class BreedingForms {
     return [...(rule?.items ?? DEFAULT_SUPP_ITEMS), AGA_SPRITE];
   }
 
+  protected get possibleBoostMutations(): string [] {
+    const sire = this.sireBlock?.trim() ?? '';
+    const dam = this.damBlock?.trim() ?? '';
+
+    if (!sire && !dam) {
+    return mutationRules.map(([name]) => name);
+    }
+
+    const muts = new Set<string>(['Albino', 'Chimerism', 'Bloodmarked']);
+
+    const combinedParents = `${this.sireBlock ?? ''} ${this.damBlock ?? ''}`;
+    if (combinedParents.trim()) {
+    for (const [name, regex] of mutationRules) {
+      if (regex.test(combinedParents)) {
+        muts.add(name); // Si ya existe en el Set, lo ignora solo
+      }
+    }
+  }
+
+    return Array.from(muts);
+  }
+
   // Booster items for Sire + Dam and Tokota unless Akota x Dire
   protected get boosterItems(): string[] {
     const items = new Set<string>();
@@ -174,6 +196,27 @@ export class BreedingForms {
     if (!a || !b) return true;
     return COMPATIBLE[a].includes(b);
   }
+
+get starterSlots(): string[] {
+  if (!this.sireBlock?.trim() || !this.damBlock?.trim()) {
+    return [];
+  }
+
+  const slots: string[] = [];
+
+  const sireMatch = STARTER_SLOT.find(slot => this.sireBlock.includes(slot));
+  if (sireMatch) {
+    slots.push(sireMatch);
+  }
+
+  const damMatch = STARTER_SLOT.find(slot => this.damBlock.includes(slot));
+  if (damMatch) {
+    slots.push(damMatch);
+  }
+
+  return slots;
+}
+
 
   // If both blocks are filled check if they have the trait or companion
   hasTraitCompanion(item: string): boolean {
@@ -207,7 +250,7 @@ export class BreedingForms {
   // If there is a gender trait present shows a flag (kings blood, queens blood)
   genderTrait(trait: string): boolean {
     if (!this.sireBlock.trim() || !this.damBlock.trim()) return false;
-    else{
+    else {
       const combinedBlocks = `${this.sireBlock}\n${this.damBlock}`.toLowerCase();
       return combinedBlocks.includes(trait);
     }
@@ -264,6 +307,7 @@ export class BreedingForms {
     return clean;
   }
 
+  // If change from Main to Starter or backwards, set the extras to blank
   setFormType(value: FormType) {
     if (value === 'Main') {
       this.usingRoot = false;
@@ -279,6 +323,7 @@ export class BreedingForms {
     this.formType = value;
   }
 
+  // If litterMode is full erase the splitPartner and POTL line
   setLitterMode(value: LitterMode) {
     if (value === 'full') {
       this.splitPartner = '';
@@ -582,23 +627,42 @@ export class BreedingForms {
         .replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
         .replace(/\r?\n/g, '<br>');
 
+    // MASS REMOVE ITEMS
+
     const itemUsed = [
       ...massResultSupp,
       ...this.selectedBoosters,
       ...[...this.selectedOther].sort(),
     ];
 
+    // Stylist Token
     if (this.stylistToken.checked) {
       itemUsed.push('Stylist Token');
     }
+    // Soul Pebble
     if (this.soulPoolPebble.checked) {
       itemUsed.push('Soul Pool Pebble');
+    }
+
+    // Starter Slots
+    const starterSlotItems: string[] = [];
+
+    if (this.formType === 'Starter') {
+      const slots = this.starterSlots;
+      // If there are 2 and bothe are the same, adds x 2
+      if (slots.length === 2 && slots[0] === slots[1]) {
+        starterSlotItems.push(`${slots[0]} x 2`);
+      } else {
+        starterSlotItems.push(...slots.map((slot) => `${slot} x 1`));
+      }
     }
 
     const extraItem = this.useExtraSpot ? selectedExtraSpot : '';
     const extraConsumed = CONSUMABLE_EXTRA_SPOT_WORDS.some((k) => extraItem.includes(k));
     let massRemoveResult = '';
+
     massRemoveResult += [
+      ... starterSlotItems,
       ...itemUsed.map((item) => `${item} x 1`),
       ...(largeBag > 0 ? [`Large Sacrificial Bag x ${largeBag}`] : []),
       ...(smallBag > 0 ? [`Small Sacrificial Bag x ${smallBag}`] : []),

@@ -52,7 +52,12 @@ export const DECOR_NAMES: { type: string; names: string[] }[] = [
       'Well-Loved Book',
     ],
   },
-  { type: 'Other', names: ['Agas Charm', 'Nagruks Charm', 'Scar Pack', 'Sikrinerk Bauble'] },
+  { type: 'Other', 
+    names: [
+    'Agas Charm', 
+    'Nagruks Charm', 
+    'Scar Pack', 
+    'Sikrinerk Bauble'] },
 ];
 
 
@@ -60,7 +65,12 @@ export const BASE_COAT_ORDER = ['Tundra', 'Tawny', 'Brown', 'Black'] as const;
 export type BaseName = (typeof BASE_COAT_ORDER)[number];
 
 export const SPECIAL_BASE_COATS: Record<BaseName, string[]> = {
-  Tundra: ['Senad 253', 'Saint Val 24692', 'Lemon 25971', 'Fowl 73965', 'Orchid 73966'],
+  Tundra: [
+    'Senad 253', 
+    'Saint Val 24692', 
+    'Lemon 25971', 
+    'Fowl 73965', 
+    'Orchid 73966'],
   Tawny: [
     'Voltaire 02',
     'Bear and Bird 134',
@@ -93,7 +103,9 @@ export const SPECIAL_BASE_COATS: Record<BaseName, string[]> = {
     'Artemis 63319',
     'Dvora 65923',
   ],
-  Black: ['Salem 73964'],
+  Black: [
+    'Salem 73964'
+  ],
 };
 
 export const HEALTH_STATUSES = ['Healthy', 'Inbred'] as const;
