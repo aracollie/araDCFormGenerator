@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { MANE_TYPES } from '../shared/mane-types';
 import { BUILD_TYPES } from '../shared/builds';
 import { ADDABLE_PHYSICAL_TRAIT_NAMES, BASE_COAT_ORDER, BaseName, DECOR_NAMES, HEALTH_DEFECTS, HEALTH_STATUSES, SPECIAL_BASE_COATS } from './dc-data';
+import { mutationRules } from '../shared/mutations';
 
 
 const GENOTYPE_LINE_PATTERN =
@@ -573,21 +574,6 @@ export class DCForms {
     const genotype = finalGenotype ?? originalGenotype;
     const originalPhenotype = getValue(this.geno, 'Phenotype') ?? this.extractPhenotype();
     const phenotype = finalPhenotype ?? originalPhenotype;
-    const mutationRules: Array<[string, RegExp]> = [
-      ['Albino', /\balbino\b/i],
-      ['Bloodmarked', /\bbloodmark(?:ed)?\b/i],
-      ['Bronze Cross', /\bbronze cross\b/i],
-      ['Chimerism', /\b(?:chimerism|chimera)\b/i],
-      ['Gold Cross', /\bgold cross\b/i],
-      ['Harlequin', /\bharlequin\b/i],
-      ['Iridescent', /\b(?:iridescent|iridescence)\b/i],
-      ['Leucistic', /\bleucistic\b/i],
-      ['Marbled', /\bmarbled\b/i],
-      ['Melanistic', /\bmelanistic\b/i],
-      ['Obsidian', /\bobsidian\b/i],
-      ['Reversal', /\breversal\b/i],
-      ['Silver Cross', /\bsilver cross\b/i],
-    ];
     const mutations = mutationRules
       .filter(
         ([name, pattern]) =>

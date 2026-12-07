@@ -6,7 +6,7 @@ export type LitterMode = 'full' | 'split';
 export type PotlTo = 'me' | 'partner';
 export type SuppRule = { builds: string[]; items: string[] };
 
-// For traits like OttG, TToF and items like Meel Sprite or
+// For traits like OttG, TToF and Meel Sprite
 export type TraitItem = {
   name: string;
   checked: boolean;
@@ -26,12 +26,17 @@ export const CONSUMABLE_EXTRA_SPOT_WORDS = ['Tea', 'Talisman', 'Starbarks'];
 // Consumable items for starters
 export const CONSUMABLE_ROOTS = ['Fertility Root', 'Homemade Fertility Root'];
 
+// Starter Slots List
+export const STARTER_SLOT = ['Pyrite Slot', 'Bronze Slot', 'Silver Slot', 'Gold Slot', 'Platinum Slot', 'Aurorium Slot'];
+
+
 export const FACTIONS = ['Neutral', 'PL', 'PB', 'LK', 'KS', 'WT', 'TB' ];
 
 // Items at 0 and 1 are items and are added to Mass Remove, rest are just Totems or companions
 // Order is important
 //  - Odonyx Force to use Breeder Box on the breeding
-//  - Makhata x Odonyx is Breeder Box, Makhata x Dakino
+//  - Makhata x Odonyx is Breeder Box, Makhata x Dakino is Chonk Chews, 
+//  - Kino with anything else is Breeder Box
 export const SUPP_RULES: SuppRule[] = [
   {
     builds: ['Odonyx'],
@@ -65,7 +70,11 @@ export const SUPP_RULES: SuppRule[] = [
   },
   {
     builds: ['Dire', 'Miralta'],
-    items: ['Close Care', 'Homemade Close Care', "Ambers Blessing", 'Moose Totem', 'Kinkajou'],
+    items: ['Close Care', 
+      'Homemade Close Care', 
+      "Ambers Blessing", 
+      'Moose Totem', 
+      'Kinkajou'],
   },
 
   {
@@ -113,7 +122,7 @@ export const BOOSTERS: Record<Build, string> = {
   Sinaka: 'Foxy Brew',
 };
 
-// Choices for Inukshuk Talisman extra slot on Main
+// Choices for Inukshuk Talisman Inukshuk extra slot on Main
 export const TALISMAN_EXTRA_SLOT_CHOICES = [
   'Inukshuk Talisman',
   'Breeding Image',

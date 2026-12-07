@@ -771,7 +771,22 @@
                             <option [value]="mane">{{ mane }}</option>
                           }
                         </select>
-                      } @else {
+                      }
+                      @else if (item.name === 'Tribute to the Fates'){
+                        <select
+                          [id]="'trait-target-' + $index"
+                          class="form-select mb-2"
+                          [class.is-invalid]="!item.target"
+                          [(ngModel)]="item.target"
+                          [name]="'trait-target-' + $index"
+                        >
+                          <option value="">Choose a mutation present in the breeding</option>
+                          @for (mut of possibleBoostMutations; track mut) {
+                            <option [value]="mut">{{ mut }}</option>
+                          }
+                        </select>
+                      }
+                      @else {
                         <input
                           [id]="'trait-target-' + $index"
                           class="form-control mb-2"
