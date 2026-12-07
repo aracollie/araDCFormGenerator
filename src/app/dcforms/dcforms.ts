@@ -863,7 +863,7 @@ export class DCForms {
         ...(this.genderChangeMethod === 'metamorphosisMixture'
           ? ['Metamorphosis Mixture x 1']
           : []),
-        ...(selectedAddedTraits.length > 0 ? [`SPW x ${selectedAddedTraits.length}`] : []),
+        ...(selectedAddedTraits.length > 0 ? [`Soul Pool Water x ${selectedAddedTraits.length}`] : []),
         ...(this.useHpTokens ? ['HP Tokens x 35'] : []),
         ...selectedDecor.map((option) => `${option.name} x ${option.quantity}`),
       ];
