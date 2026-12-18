@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MANE_TYPES } from '../shared/mane-types';
+import {mutationRules} from '../shared/mutations'
 import { BUILD_TYPES } from '../shared/builds';
 import { ADDABLE_PHYSICAL_TRAIT_NAMES, BASE_COAT_ORDER, BaseName, DECOR_NAMES, HEALTH_DEFECTS, HEALTH_STATUSES, SPECIAL_BASE_COATS } from './dc-data';
 
@@ -126,6 +127,8 @@ export class DCForms {
     }));
   }
 
+  // Form needs to be Soul Pool if adding traits or HP tokens,
+  // or  selected to add any other item
   protected setSoulPool(enabled: boolean): void {
     this.soulPool = enabled || this.addingTraits || this.useHpTokens;
     if (this.soulPool) this.formType = 'Soul Pool Form';
@@ -136,6 +139,8 @@ export class DCForms {
     if (this.useHpTokens) this.setSoulPool(true);
   }
 
+  // If user decide use Adding traits -> Set Soul Pool true
+  // If they checked back to none, set all the traits to false
   protected setAddingTraits(enabled: boolean): void {
     this.addingTraits = enabled;
     if (enabled) {
@@ -223,25 +228,83 @@ export class DCForms {
     bases: BaseName[];
     maxSelections: number;
   } {
-    const cross = this.geno.match(/\b(Silver|Gold|Bronze)\s+Cross\b/i);
-    const bloodmarked = /\bbloodmark(?:ed)?\b/i.test(this.geno);
-    const isChimera = /\bchimer(?:a|ism)\b/i.test(this.geno) || this.hasChimericGenotype();
-    if (isChimera && (cross || bloodmarked)) {
-      return { bases: [...BASE_COAT_ORDER], maxSelections: 3 };
+    const phenotype = this.extractPhenotype() ?? this.geno;
+    const isChimera = /\bchimer(?:a|ism)\b/i.test(this.geno) || this.hasChimericGenotype() || phenotype.includes('//');
+
+    console.log({ isChimera, phenotype, sides: phenotype.split('//') });
+
+    let possibleBases : BaseName[] = [];
+    let max = 0;
+
+    // If is Chimera both sides must be checked for bases
+    if (isChimera) {
+      const sides = phenotype.split('//');
+      for (const side of sides) {
+        let sideBases = this.getBasesForSide(side.trim());
+        possibleBases = possibleBases.concat(sideBases);
+        max += sideBases.length;
+
+      }
+      possibleBases = Array.from(new Set(possibleBases)) as BaseName[];
+    }
+    else{
+      possibleBases = this.getBasesForSide(phenotype);
+      max = possibleBases.length
     }
 
-    if (cross) {
-      const crossBases: Record<string, BaseName[]> = {
-        Silver: ['Tundra', 'Black'],
-        Gold: ['Tawny', 'Black'],
-        Bronze: ['Brown', 'Black'],
-      };
-      const crossType = cross[1][0].toUpperCase() + cross[1].slice(1).toLowerCase();
-      return { bases: crossBases[crossType], maxSelections: 2 };
+    return { bases: possibleBases, maxSelections: max };
+  }
+
+  private getBasesForSide(phenotype: string): BaseName[]{
+    const hasMutation = (targetName: string) =>
+      mutationRules.some(([name, pattern]) => name === targetName && pattern.test(phenotype));
+
+    // Muts that cover the base coat entirely so there is no possibility of show Special Base
+    const hidingMutations = ['Albino', 'Leucistic', 'Melanistic'];
+    if (hidingMutations.some(hasMutation)) {
+      return [];
     }
 
+    const harlequin = hasMutation('Harlequin');
+    const bloodmarked = hasMutation('Bloodmarked');
+
+    // Harlequin only show bases if bloodmark is present
+    if (harlequin) {
+      if (bloodmarked) {
+        return ['Tundra', 'Brown'];
+      } else {
+        return [];
+      }
+    }
+
+    // Must be seal, not restricted seal
+    const seal = /\bseal\b/i.test(phenotype) && !/\brestricted\s+seal\b/i.test(phenotype);
+
+    // Seal only show bases if bloodmark is present
+    if (seal) {
+      if (bloodmarked) {
+        return ['Tundra', 'Brown'];
+      } else {
+        return [];
+      }
+    }
+
+    // Bloodmark and Cross show two bases
     if (bloodmarked) {
-      return { bases: ['Tundra', 'Brown'], maxSelections: 2 };
+      return ['Tundra', 'Brown'];
+    }
+
+    const crossBases: Record<string, BaseName[]> = {
+      'Silver Cross': ['Tundra', 'Black'],
+      'Gold Cross': ['Tawny', 'Black'],
+      'Bronze Cross': ['Brown', 'Black'],
+    };
+    const crossRule = mutationRules.find(
+      ([name, pattern]) => name in crossBases && pattern.test(phenotype),
+    );
+
+    if (crossRule) {
+      return crossBases[crossRule[0]];
     }
 
     const roanBases: Array<[RegExp, BaseName]> = [
@@ -250,20 +313,11 @@ export class DCForms {
       [/\bchocolate\s+roan\b/i, 'Brown'],
       [/\bslate\s+roan\b/i, 'Black'],
     ];
-    const roan = roanBases.find(([pattern]) => pattern.test(this.geno));
-    if (roan) return { bases: [roan[1]], maxSelections: 1 };
+    const roan = roanBases.find(([pattern]) => pattern.test(phenotype));
+    if (roan) return [roan[1]];
 
-    const phenotype = this.extractPhenotype() ?? this.geno;
-    if (isChimera) {
-      const sides = phenotype.split(/\s*\/\/\s*/);
-      const bases = (sides.length > 1 ? sides.slice(0, 2) : [phenotype])
-        .map((side) => this.findBase(side))
-        .filter((base): base is BaseName => base !== undefined);
-      return { bases, maxSelections: 2 };
-    }
-
-    const base = this.findBase(phenotype) ?? this.findBase(this.geno);
-    return { bases: base ? [base] : [], maxSelections: 1 };
+    const base = this.findBase(phenotype);
+    return base ? [base] : [];
   }
 
   private findBase(text: string): BaseName | undefined {
@@ -573,47 +627,26 @@ export class DCForms {
     const genotype = finalGenotype ?? originalGenotype;
     const originalPhenotype = getValue(this.geno, 'Phenotype') ?? this.extractPhenotype();
     const phenotype = finalPhenotype ?? originalPhenotype;
-    const mutationRules: Array<[string, RegExp]> = [
-      ['Albino', /\balbino\b/i],
-      ['Bloodmarked', /\bbloodmark(?:ed)?\b/i],
-      ['Bronze Cross', /\bbronze cross\b/i],
-      ['Chimerism', /\b(?:chimerism|chimera)\b/i],
-      ['Gold Cross', /\bgold cross\b/i],
-      ['Harlequin', /\bharlequin\b/i],
-      ['Iridescent', /\b(?:iridescent|iridescence)\b/i],
-      ['Leucistic', /\bleucistic\b/i],
-      ['Marbled', /\bmarbled\b/i],
-      ['Melanistic', /\bmelanistic\b/i],
-      ['Obsidian', /\bobsidian\b/i],
-      ['Reversal', /\breversal\b/i],
-      ['Silver Cross', /\bsilver cross\b/i],
-    ];
-    let mutations : string[] = [];
-    
-    // If not chimera, all nmutations goes with Mutation - 
-    if(!this.hasChimericGenotype()){
+    let mutations: string[] = [];
+
+    // If not chimera, all nmutations goes with Mutation -
+    if (!this.hasChimericGenotype()) {
       mutations = mutationRules
-      .filter(
-        ([name, pattern]) =>
-          pattern.test(phenotype ?? '')
-      )
-      .map(([name]) => `Mutation - ${name}`);
+        .filter(([name, pattern]) => pattern.test(phenotype ?? ''))
+        .map(([name]) => `Mutation - ${name}`);
     }
     // If there are mutations on the left side of the geno, it goes with Chimera Mutation -
-    else{
+    else {
       const phenoSides = (phenotype ?? '').split('//');
       const leftMutations = mutationRules
-      .filter(([_, pattern]) => pattern.test(phenoSides[0] ?? ''))
-      .map(([name]) => `Mutation - ${name}`);
+        .filter(([_, pattern]) => pattern.test(phenoSides[0] ?? ''))
+        .map(([name]) => `Mutation - ${name}`);
 
       const rightMutations = mutationRules
         .filter(([_, pattern]) => pattern.test(phenoSides[1] ?? ''))
         .map(([name]) => `Chimera Mutation - ${name}`);
-       mutations = ['Mutation - Chimerism', ...leftMutations, ...rightMutations];
-
+      mutations = ['Mutation - Chimerism', ...leftMutations, ...rightMutations];
     }
-
-    
 
     const lineageSources = [this.litter, this.geno];
     const ancestryKeys = [
@@ -883,8 +916,10 @@ export class DCForms {
         ...(this.genderChangeMethod === 'metamorphosisMixture'
           ? ['Metamorphosis Mixture x 1']
           : []),
-        ...(selectedAddedTraits.length > 0 ? [`SPW x ${selectedAddedTraits.length}`] : []),
-        ...(this.useHpTokens ? ['HP Tokens x 35'] : []),
+        ...(selectedAddedTraits.length > 0
+          ? [`Soul Pool Water x ${selectedAddedTraits.length}`]
+          : []),
+        ...(this.useHpTokens ? ['HP Token x 35'] : []),
         ...selectedDecor.map((option) => `${option.name} x ${option.quantity}`),
       ];
       this.massRemoveResult = massRemoveItems.join(', ');
