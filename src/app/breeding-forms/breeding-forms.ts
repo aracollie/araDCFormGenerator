@@ -29,7 +29,7 @@ export class BreedingForms {
   protected damBuild: Build | '' = 'Tokota';
   formType: FormType = 'Main';
   username = '';
-  faction = 'Neutral';
+  faction = '';
   protected litterMode: LitterMode = 'full';
   protected potlTo: PotlTo | '' = '';
   splitPartner = '';
@@ -38,13 +38,15 @@ export class BreedingForms {
   rollInjuries = false;
   useTribeBonus = false;
   useExtraSpot = false;
+  usingSupps = false;
+  usingRoot = false;
+
   protected litterSupps = '';
   protected rootType = '';
   protected extraSlot = '';
   protected extraSlotChoice = '';
   protected readonly talismanExtraSpot = TALISMAN_EXTRA_SLOT;
   protected readonly talismanExtraSpotChoices = TALISMAN_EXTRA_SLOT_CHOICES;
-  usingRoot = false;
   protected selectedBoosters: string[] = [];
   protected selectedOther: string[] = [];
   protected traitItems: TraitItem[] = createTraitItems();
@@ -58,7 +60,7 @@ export class BreedingForms {
   protected damBlock = '';
   breedingRollerFilled = false;
   breedingRollerLink = '';
-  
+
   // Header title -> Main/Started Thread Breeding Request Form
   protected get title(): string {
     return this.formType + ' Thread Breeding Request Form';
@@ -132,13 +134,12 @@ export class BreedingForms {
     }
   }
 
-
   // All supps options for starters
   protected get rootOptions(): string[] {
     return [...ROOT_TYPES, AGA_SPRITE];
   }
 
-   // All supps options for main (changes depending the parents)
+  // All supps options for main (changes depending the parents)
   protected get suppItems(): string[] {
     const rule = SUPP_RULES.find((r) =>
       r.builds.some((b) => b === this.sireBuild || b === this.damBuild),
@@ -176,24 +177,47 @@ export class BreedingForms {
 
   // If both blocks are filled check if they have the trait or companion
   hasTraitCompanion(item: string): boolean {
-    if (this.sireBlock.trim() || this.damBlock.trim()) return true;
-    else{
-      if(item in CONSUMABLE_ROOTS ||  item.includes('Totem') ||  item.includes('Root')){
+    if (!this.sireBlock.trim() || !this.damBlock.trim()) return true;
+    else {
+      var itemlc = item.toLowerCase();
+      const combinedBlocks = `${this.sireBlock}\n${this.damBlock}`.toLowerCase();
+      if (
+        CONSUMABLE_ROOTS.some((root) => itemlc.includes(root.toLowerCase())) ||
+        itemlc.includes('totem') ||
+        itemlc.includes('supplements') ||
+        itemlc.includes('image') ||
+        itemlc.includes('root') ||
+        itemlc.includes('talisman') ||
+        this.suppItems.includes(itemlc)
+      ) {
         return true;
       }
-      else if(){
-        for(supp in SUPP_RULES){
-          if(item === this.suppItems.items[3]){
-            return true;
-          }
+      if (itemlc === 'shikoku + shiba') {
+        if (
+          (this.sireBlock.includes('shiba') && this.sireBlock.includes('shikoku')) ||
+          (this.damBlock.includes('shiba') && this.damBlock.includes('shikoku'))
+        ) {
+          return true;
         }
       }
-      else if(this.sireBlock.includes(item) || this.sireBlock.includes(item)){
-        return true;
-      }
-      else{
-        return false;
-      }
+      return combinedBlocks.includes(itemlc);
+    }
+  }
+
+  // If there is a gender trait present shows a flag (kings blood, queens blood)
+  genderTrait(trait: string): boolean {
+    if (!this.sireBlock.trim() || !this.damBlock.trim()) return false;
+    else{
+      const combinedBlocks = `${this.sireBlock}\n${this.damBlock}`.toLowerCase();
+      return combinedBlocks.includes(trait);
+    }
+  }
+
+  // Returns true if the barghest companion is in either parents
+  boostedByBarghest(): boolean {
+    if (!this.sireBlock.trim() || !this.damBlock.trim()) return false;
+    else {
+      return this.hasTraitCompanion('barghest');
     }
   }
 
@@ -204,6 +228,15 @@ export class BreedingForms {
   setDam(d: Build | '') {
     this.damBuild = d;
     this.cleanSelections();
+  }
+
+  // Line of sire must start with Sire:
+  get isSireInvalid(): boolean {
+    return !!this.sireBlock.trim() && !/^\s*Sire\s*:/i.test(this.sireBlock);
+  }
+
+  get isDamInvalid(): boolean {
+    return !!this.damBlock.trim() && !/^\s*Dam\s*:/i.test(this.damBlock);
   }
 
   setExtraSpot(value: string): void {
@@ -217,7 +250,6 @@ export class BreedingForms {
     this.damBuild = 'Tokota';
     this.cleanSelections();
   }
-  
 
   private cleanSelections(): void {
     if (!this.canPair(this.sireBuild, this.damBuild)) this.damBuild = '';
@@ -225,13 +257,12 @@ export class BreedingForms {
     this.selectedBoosters = this.selectedBoosters.filter((b) => this.boosterItems.includes(b));
   }
 
-    // Does not allow spaces on usernames
+  // Does not allow spaces on usernames
   private cleanUsername(input: HTMLInputElement): string {
     const clean = input.value.replace(/\s/g, '');
     input.value = clean;
     return clean;
   }
-
 
   setFormType(value: FormType) {
     if (value === 'Main') {
@@ -256,7 +287,6 @@ export class BreedingForms {
     this.litterMode = value;
   }
 
-
   setUsername(input: HTMLInputElement): void {
     this.username = this.cleanUsername(input);
   }
@@ -270,16 +300,15 @@ export class BreedingForms {
     if (!checked) this.lastLineInbreeding = false;
   }
 
-
   setItemChecked(item: TraitItem, checked: boolean) {
     item.checked = checked;
-  if (checked && item.name === 'Devotion to the Spirits') {
-    item.increase = true;
-  } else if (!checked) {
-    item.bag = '';
-    item.increase = null;
-    item.target = '';
-  }
+    if (checked && item.name === 'Devotion to the Spirits') {
+      item.increase = true;
+    } else if (!checked) {
+      item.bag = '';
+      item.increase = null;
+      item.target = '';
+    }
   }
 
   toggleBooster(name: string, checked: boolean) {
@@ -293,7 +322,7 @@ export class BreedingForms {
     this.sireBuild = 'Tokota';
     this.damBuild = 'Tokota';
     this.username = '';
-    this.faction = 'Neutral';
+    this.faction = '';
     this.litterMode = 'full';
     this.potlTo = '';
     this.splitPartner = '';
@@ -317,7 +346,6 @@ export class BreedingForms {
     this.meelSprite = { checked: false, target: '' };
     this.breedingRollerFilled = false;
     this.breedingRollerLink = '';
-
   }
 
   generate() {
@@ -416,7 +444,6 @@ export class BreedingForms {
       errors.push('Enter the Filled Breeding Roller ID Link.');
     }
 
-
     if (errors.length > 0) {
       this.massRemove = '';
       this.result = `Please fix all the following errors before generating the form:<ul>${errors.map((error) => `<li>${error}</li>`).join('')}</ul>`;
@@ -482,7 +509,6 @@ export class BreedingForms {
       ? formatParentBlock(this.damBlock.trim(), 'Dam')
       : formatParentBlock(parentPlaceholder('Dam'), 'Dam', true);
 
-
     const firstPart = [
       ...sireLines,
       `**.**`,
@@ -542,7 +568,7 @@ export class BreedingForms {
       `**.**`,
       `**Using Extra Breeding Spot?** ${extraSlotLine}`,
       `**.**`,
-      filledBreedingRollerLine
+      filledBreedingRollerLine,
     ];
 
     const profile = [...firstPart, ...middlePart, ...lastPart].join('\n');
