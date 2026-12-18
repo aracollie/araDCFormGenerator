@@ -588,12 +588,32 @@ export class DCForms {
       ['Reversal', /\breversal\b/i],
       ['Silver Cross', /\bsilver cross\b/i],
     ];
-    const mutations = mutationRules
+    let mutations : string[] = [];
+    
+    // If not chimera, all nmutations goes with Mutation - 
+    if(!this.hasChimericGenotype()){
+      mutations = mutationRules
       .filter(
         ([name, pattern]) =>
-          pattern.test(phenotype ?? '') || (name === 'Chimerism' && genotype?.includes('//')),
+          pattern.test(phenotype ?? '')
       )
       .map(([name]) => `Mutation - ${name}`);
+    }
+    // If there are mutations on the left side of the geno, it goes with Chimera Mutation -
+    else{
+      const phenoSides = (phenotype ?? '').split('//');
+      const leftMutations = mutationRules
+      .filter(([_, pattern]) => pattern.test(phenoSides[0] ?? ''))
+      .map(([name]) => `Mutation - ${name}`);
+
+      const rightMutations = mutationRules
+        .filter(([_, pattern]) => pattern.test(phenoSides[1] ?? ''))
+        .map(([name]) => `Chimera Mutation - ${name}`);
+       mutations = ['Mutation - Chimerism', ...leftMutations, ...rightMutations];
+
+    }
+
+    
 
     const lineageSources = [this.litter, this.geno];
     const ancestryKeys = [
