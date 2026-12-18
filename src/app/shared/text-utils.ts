@@ -21,6 +21,7 @@ const htmlEscapeMap: Record<string, string> = {
   "'": '&#39;',
 };
 
+// Placeholder Lines fot Breeding Parents
 export const parentPlaceholder = (role: 'Sire' | 'Dam'): string =>
   [
     `${role}: (Link to Tokotna Import page)`,
@@ -28,6 +29,9 @@ export const parentPlaceholder = (role: 'Sire' | 'Dam'): string =>
     `${role}'s Hereditary Mutations/Traits/Breeding Companions:`,
   ].join('\n');
 
+
+  // Sire and dam blocks with format.
+  // Bolded labels and red if they are filled with placeholder
 export const formatParentBlock = (
   rawText: string,
   role: 'Sire' | 'Dam',

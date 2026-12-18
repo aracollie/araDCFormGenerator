@@ -1,3 +1,4 @@
+// Mutations and how are they found on genos
 export const mutationRules: Array<[string, RegExp]> = [
   ['Albino', /\balbino\b/i],
   ['Bloodmarked', /\bbloodmark(?:ed)?\b/i],
@@ -14,5 +15,5 @@ export const mutationRules: Array<[string, RegExp]> = [
   ['Silver Cross', /\bsilver cross\b/i],
 ];
 
-// Extrae solo el primer elemento (el nombre) de cada par
+// Only the names of the mutations
 export const mutationNames: string[] = mutationRules.map(([name]) => name);
