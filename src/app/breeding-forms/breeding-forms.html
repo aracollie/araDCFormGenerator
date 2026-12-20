@@ -622,50 +622,50 @@
         </div>
       </section>
 
-      <section class="card bg-light mb-4" aria-label="Other items">
-        <div class="card-body">
-          <h2 class="h5 fw-bold mb-3">Other items</h2>
-          @for (group of otherGroups; track group.title) {
-            <fieldset class="border rounded bg-white p-3 mb-3">
-              <legend class="float-none w-auto px-2 fs-6 fw-semibold">{{ group.title }}</legend>
-              <div class="row row-cols-1 row-cols-md-2 g-2">
-                @if (group.title.toLowerCase().includes('marking') && boostedByBarghest()) {
-                  <span class="badge d-block w-100 mb-2 text-bg-success">
-                    BOOSTED BY BARGHEST
-                  </span>
-                } @else if (group.title.toLowerCase().includes('gender')) {
-                  @if (genderTrait('queens blood')) {
-                    <span class="badge d-block w-100 mb-2 text-bg-warning">
-                      TOKO ALREADY HAS QUEENS BLOOD<br>ALL PUPS WILL BE BORN FEMALE
-                    </span>
-                  }
-                  @if (genderTrait('kings blood')) {
-                    <span class="badge d-block w-100 mb-2 text-bg-warning">
-                      TOKO ALREADY HAS KINGS BLOOD<br>ALL PUPS WILL BE BORN MALE
-                    </span>
-                  }
-                }
+      <details class="card bg-light mb-4" aria-label="Other items">
+  <summary class="card-header fw-bold">Other items</summary>
+  <div class="card-body">
+    @for (group of otherGroups; track group.title) {
+      <fieldset class="border rounded bg-white p-3 mb-3">
+        <legend class="float-none w-auto px-2 fs-6 fw-semibold">{{ group.title }}</legend>
+        <div class="row row-cols-1 row-cols-md-2 g-2">
+          @if (group.title.toLowerCase().includes('marking') && boostedByBarghest()) {
+            <span class="badge d-block w-100 mb-2 text-bg-success">
+              BOOSTED BY BARGHEST
+            </span>
+          } @else if (group.title.toLowerCase().includes('gender')) {
+            @if (genderTrait('queens blood')) {
+              <span class="badge d-block w-100 mb-2 text-bg-warning">
+                TOKO ALREADY HAS QUEENS BLOOD<br />ALL PUPS WILL BE BORN FEMALE
+              </span>
+            }
+            @if (genderTrait('kings blood')) {
+              <span class="badge d-block w-100 mb-2 text-bg-warning">
+                TOKO ALREADY HAS KINGS BLOOD<br />ALL PUPS WILL BE BORN MALE
+              </span>
+            }
+          }
 
-                @for (item of group.items; track item) {
-                  <div class="col">
-                    <div class="form-check">
-                      <input
-                        [id]="'other-' + item"
-                        class="form-check-input"
-                        type="checkbox"
-                        [ngModel]="selectedOther.includes(item)"
-                        (ngModelChange)="toggleOther(item, $event)"
-                        [name]="'other-' + item"
-                      />
-                      <label class="form-check-label" [for]="'other-' + item">{{ item }}</label>
-                    </div>
-                  </div>
-                }
+          @for (item of group.items; track item) {
+            <div class="col">
+              <div class="form-check">
+                <input
+                  [id]="'other-' + item"
+                  class="form-check-input"
+                  type="checkbox"
+                  [ngModel]="selectedOther.includes(item)"
+                  (ngModelChange)="toggleOther(item, $event)"
+                  [name]="'other-' + item"
+                />
+                <label class="form-check-label" [for]="'other-' + item">{{ item }}</label>
               </div>
-            </fieldset>
+            </div>
           }
         </div>
-      </section>
+      </fieldset>
+    }
+  </div>
+</details>
 
       <section class="card bg-light mb-4" aria-label="Trait items">
         <div class="card-body">

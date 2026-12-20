@@ -6,174 +6,502 @@
         With On-Site Genos only paste from Build to Lineage
       </h2>
       <hr />
+  <div class="card col-12 p-3">
+  <div class="d-flex align-items-start gap-2">
+    <input
+      id="useSemiCustom"
+      class="form-check-input m-0 mt-1 flex-shrink-0"
+      type="checkbox"
+      [ngModel]="useSemiCustom"
+      (ngModelChange)="setUseSemiCustom($event)"
+    />
+    <div>
+      <label class="form-check-label fw-semibold" for="useSemiCustom">
+        Using a Semi-Custom
+      </label>
+      <div class="form-text mt-1 mb-0">
+        Build your own Semi-Custom tokota using a <a href="https://tokotna.com/tokopedia/index.php?name=Semi-Custom+Tokota">Semi-Custom Tokota item</a><br>
+        You have more info on what you can make with this token <a href="https://tokotna.com/tokopedia/index.php?name=Semi+Customs+Rules#rules">Semi-Custom Rules</a><br>
+        This web only builds forms for Regular Semi-Custom Tokotas.
+      </div>
+    </div>
+  </div></div>
+
+      <hr class="my-4" />
+
       <div class="row g-3 mb-3">
         <div class="col-12 col-md-6">
-          <label for="geno" class="form-label fw-semibold">
-            Geno
-            <span
-              class="badge ms-1"
-              [class.text-bg-danger]="!geno.trim()"
-              [class.text-bg-success]="geno.trim().length > 0"
-              >REQUIRED</span
-            >
-          </label>
-          <textarea
-            id="geno"
+          <label for="registeredName" class="form-label fw-semibold">Registered Name</label>
+          <input
+            id="registeredName"
+            type="text"
             class="form-control"
-            [class.is-invalid]="!geno.trim()"
-            rows="8"
-            required
-            [ngModel]="geno"
-            (ngModelChange)="setGeno($event)"
-            placeholder="Paste all the geno, from number to traits&#10;#. Male, Natural Mane&#10;Average - Healthy&#10;Tokota - Canarctos venatori&#10;ee/aa/ExEx/nM/CC/AA/GG&#10;Marked collared greying example with accents &#10;WARNING: using &quot;&quot; does not parse correctly"
-            (keydown.control.enter)="generarResultado()"
-            (keydown.meta.enter)="generarResultado()"
-          ></textarea>
+            [(ngModel)]="registeredName"
+            placeholder="Optional"
+          />
         </div>
         <div class="col-12 col-md-6">
-          <label for="litter" class="form-label fw-semibold">
-            Litter or lineage information
-            <span
-              class="badge ms-1"
-              [class.text-bg-danger]="!litter.trim()"
-              [class.text-bg-success]="litter.trim().length > 0"
-              >REQUIRED</span
-            >
-          </label>
-          <textarea
-            id="litter"
+          <label for="nicknames" class="form-label fw-semibold">Nickname(s)</label>
+          <input
+            id="nicknames"
+            type="text"
             class="form-control"
-            [class.is-invalid]="!litter.trim()"
-            rows="8"
-            required
-            [(ngModel)]="litter"
-            placeholder="Example:&#10;SireToko 123 x DamToko 456&#10;Any extra lines...&#10;OR:&#10;Some lines...&#10;SD: SireDam 10203&#10;DD: DamDam 6562"
-            (keydown.control.enter)="generarResultado()"
-            (keydown.meta.enter)="generarResultado()"
-          ></textarea>
+            [(ngModel)]="nicknames"
+            placeholder="Optional"
+          />
         </div>
-      </div>
-      @if (geno.trim()) {
-        <div class="row g-3 mb-3 align-items-start">
-          <div class="col-12 col-md-8">
-            <fieldset class="border rounded p-3 h-100">
-              <legend class="float-none w-auto px-2 fs-6 fw-semibold">
-                Physical Traits of the Geno
-              </legend>
-              @if (genoPhysicalTraits.length > 0) {
-                <div class="form-text mb-2">
-                  Check each trait that is carried on this geno design.
-                </div>
-                @for (trait of genoPhysicalTraits; track $index; let index = $index) {
-                  <div class="form-check">
-                    <input
-                      [id]="'carried-physical-trait-' + index"
-                      class="form-check-input"
-                      type="checkbox"
-                      [(ngModel)]="trait.carried"
-                    />
-                    <label
-                      class="form-check-label fw-semibold"
-                      [for]="'carried-physical-trait-' + index"
-                    >
-                      {{ trait.name }}
-                    </label>
-                  </div>
-                }
-              } @else {
-                <p class="text-body-secondary mb-0">No physical traits listed in this Geno.</p>
-              }
-            </fieldset>
-          </div>
-          <div class="col-12 col-md-4">
-            <div class="form-check border rounded bg-light p-3">
-              <input
-                id="addingTraits"
-                class="form-check-input"
-                type="checkbox"
-                [ngModel]="addingTraits"
-                (ngModelChange)="setAddingTraits($event)"
-              />
-              <label class="form-check-label fw-bold" for="addingTraits">ADDING TRAITS</label>
-              <div class="form-text">Add physical traits not listed in this Geno.</div>
-            </div>
-          </div>
-        </div>
-      }
-      @if (addingTraits) {
-        <section class="card bg-light mt-3" aria-label="Additional physical traits">
-          <div class="card-body">
-            <h3 class="h6 fw-semibold mb-3">Physical traits to add</h3>
-            @if (additionalPhysicalTraits.length > 0) {
-              <div class="row row-cols-1 row-cols-md-2 g-2">
-                @for (trait of additionalPhysicalTraits; track trait.name; let index = $index) {
-                  <div class="col">
-                    <div class="border rounded bg-white p-2 h-100">
-                      <div class="form-check">
-                        <input
-                          [id]="'add-physical-trait-' + index"
-                          class="form-check-input"
-                          type="checkbox"
-                          [ngModel]="trait.selected"
-                          (ngModelChange)="setAddedPhysicalTraitSelected(trait, $event)"
-                        />
-                        <label
-                          class="form-check-label fw-semibold"
-                          [for]="'add-physical-trait-' + index"
-                        >
-                          {{ trait.name }}
-                        </label>
-                      </div>
-                      <div class="form-check ms-4">
-                        <input
-                          [id]="'carried-added-physical-trait-' + index"
-                          class="form-check-input"
-                          type="checkbox"
-                          [(ngModel)]="trait.carried"
-                          [disabled]="!trait.selected"
-                        />
-                        <label
-                          class="form-check-label fw-semibold"
-                          [for]="'carried-added-physical-trait-' + index"
-                        >
-                          Carried
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                }
-              </div>
-            } @else {
-              <p class="text-body-secondary mb-0">
-                All available physical traits are already listed in this Geno.
-              </p>
-            }
-          </div>
-        </section>
-      }
-      <div class="col">
-        <label for="proofOfOwnership" class="form-label fw-semibold">
-          Proof of Ownership
-          <span
-            class="badge ms-1"
-            [class.text-bg-danger]="!proofOfOwnership.trim()"
-            [class.text-bg-success]="proofOfOwnership.trim().length > 0"
-            >REQUIRED</span
-          >
-        </label>
-        <input
-          id="proofOfOwnership"
-          type="text"
-          class="form-control"
-          [class.is-invalid]="!proofOfOwnership.trim()"
-          required
-          [(ngModel)]="proofOfOwnership"
-          placeholder="Paste proof of ownership link"
-        />
       </div>
 
       <hr class="my-4" />
 
+      @if (!useSemiCustom) {
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <label for="geno" class="form-label fw-semibold">
+              Geno
+              <span
+                class="badge ms-1"
+                [class.text-bg-danger]="!geno.trim()"
+                [class.text-bg-success]="geno.trim().length > 0"
+                >REQUIRED</span
+              >
+            </label>
+            <textarea
+              id="geno"
+              class="form-control"
+              [class.is-invalid]="!geno.trim()"
+              rows="8"
+              required
+              [ngModel]="geno"
+              (ngModelChange)="setGeno($event)"
+              placeholder='Paste all the geno, from number to traits&#10;#. Male, Natural Mane&#10;Average - Healthy&#10;Tokota - Canarctos venatori&#10;ee/aa/ExEx/nM/CC/AA/GG&#10;Marked collared greying example with accents &#10;WARNING: using "" does not parse correctly'
+              (keydown.control.enter)="generateForms()"
+              (keydown.meta.enter)="generateForms()"
+            ></textarea>
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="litter" class="form-label fw-semibold">
+              Litter or lineage information
+              <span
+                class="badge ms-1"
+                [class.text-bg-danger]="!litter.trim()"
+                [class.text-bg-success]="litter.trim().length > 0"
+                >REQUIRED</span
+              >
+            </label>
+            <textarea
+              id="litter"
+              class="form-control"
+              [class.is-invalid]="!litter.trim()"
+              rows="8"
+              required
+              [(ngModel)]="litter"
+              placeholder="Example:&#10;SireToko 123 x DamToko 456&#10;Any extra lines...&#10;OR:&#10;Some lines...&#10;SD: SireDam 10203&#10;DD: DamDam 6562"
+              (keydown.control.enter)="generateForms()"
+              (keydown.meta.enter)="generateForms()"
+            ></textarea>
+          </div>
+        </div>
+      } @else {
+        <fieldset class="border rounded p-3 mt-3">
+          <legend class="float-none w-auto px-2 fs-6 fw-semibold">
+            Gender
+            <span
+              class="badge ms-1"
+              [class.text-bg-danger]="!semiGender"
+              [class.text-bg-success]="!!semiGender"
+            >
+              REQUIRED
+            </span>
+          </legend>
+          <div class="row row-cols-1 row-cols-md-2 g-2">
+            <div class="col">
+              <label class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100">
+                <input
+                  class="form-check-input m-0 flex-shrink-0"
+                  type="radio"
+                  name="sGender"
+                  [value]="'Male'"
+                  [(ngModel)]="semiGender"
+                />
+                <span>Male</span>
+              </label>
+            </div>
+            <div class="col">
+              <label class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100">
+                <input
+                  class="form-check-input m-0 flex-shrink-0"
+                  type="radio"
+                  name="sGender"
+                  [value]="'Female'"
+                  [(ngModel)]="semiGender"
+                />
+                <span>Female</span>
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="card col-12 p-3 my-3">
+  <div class="d-flex align-items-start gap-2">
+    <input
+      id="semiSubmissive"
+      class="form-check-input m-0 mt-1 flex-shrink-0"
+      type="checkbox"
+      [(ngModel)]="semiSubmissive"
+    />
+    <div>
+      <label class="form-check-label fw-semibold" for="semiSubmissive">
+        Make it Submissive
+      </label>
+      <small class="text-body-secondary d-block">
+        You can optionally make your Toko submissive, but it will need extra 75 HP to make it to dom
+      </small>
+    </div>
+  </div>
+</div>
+
+<div class="col-12">
+  <div class="border rounded bg-light p-3">
+    <div class="d-flex align-items-start gap-2">
+      <input
+        id="addingHealthDeffects"
+        class="form-check-input m-0 mt-1 flex-shrink-0"
+        type="checkbox"
+        [ngModel]="addingHealthDeffects"
+        (ngModelChange)="setAddingHealthDeffects($event)"
+      />
+      <div class="flex-grow-1">
+        <label class="form-check-label fw-bold" for="addingHealthDeffects">
+          ADDING HEALTH DEFECTS
+        </label>
+        <div class="form-text mt-0">
+          You may add health defects to your Semi-Custom. But these will have effect in the game
+        </div>
+      </div>
+    </div>
+
+    @if (addingHealthDeffects) {
+      <div class="border-top mt-3 pt-3" aria-label="Health Deffects">
+        <h3 class="h6 fw-semibold mb-3">Health defects to add</h3>
+        <div class="row row-cols-1 row-cols-md-2 g-2">
+          @for (deffect of addableHealthDeffects; track deffect.name; let index = $index) {
+            <div class="col">
+              <div class="border rounded bg-white p-2 h-100">
+                <div class="d-flex align-items-center gap-2">
+                  <input
+                    [id]="'add-deffect-' + index"
+                    class="form-check-input m-0 flex-shrink-0"
+                    type="checkbox"
+                    [(ngModel)]="deffect.selected"
+                  />
+                  <label class="form-check-label fw-semibold" [for]="'add-deffect-' + index">
+                    {{ deffect.name }}
+                  </label>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>
+
+        <details class="card bg-light mt-3" aria-label="Mane for your Geno">
+  <summary class="card-header fw-semibold">Select the Mane for your Geno <span
+              class="badge ms-1"
+              [class.text-bg-danger]="!semiMane"
+              [class.text-bg-success]="!!semiMane"
+            >
+              REQUIRED
+            </span></summary>
+  <div class="card-body">
+    <div class="align-items-center justify-content-between mb-3">
+      <small class="text-body-secondary">
+        You can only select one mane from Common or Uncommon Manes.
+      </small>
+    </div>
+
+    @for (group of semiManeGroups; track group.rarity) {
+      <div class="mb-3 last:mb-0">
+        <h4 class="h6 text-body-secondary text-uppercase small fw-semibold mb-2">
+          {{ group.rarity }}
+        </h4>
+        <div class="row row-cols-1 row-cols-md-2 g-2">
+          @for (mane of group.manes; track mane.name) {
+            <div class="col">
+              <label class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100">
+                <input
+                  [id]="'mane-' + mane.name"
+                  class="form-check-input m-0 flex-shrink-0"
+                  type="radio"
+                  name="semiMane"
+                  [value]="mane.name"
+                  [(ngModel)]="semiMane"
+                />
+                <span class="fw-semibold">{{ mane.name }}</span>
+              </label>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</details>
+<hr class="my-4" />
+
+
+        <fieldset class="border rounded p-3 mt-3">
+          <legend class="float-none w-auto px-2 fs-6 fw-semibold">
+            Base Coat
+            <span
+              class="badge ms-1"
+              [class.text-bg-danger]="!semiBaseCoat"
+              [class.text-bg-success]="!!semiBaseCoat"
+            >
+              REQUIRED
+            </span>
+          </legend>
+          <div class="row row-cols-1 row-cols-md-2 g-2">
+            <div class="col">
+              <label class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100">
+                <input
+                  class="form-check-input m-0 flex-shrink-0"
+                  type="radio"
+                  name="semiBaseCoat"
+                  [value]="'Tundra'"
+                  [(ngModel)]="semiBaseCoat"
+                />
+                <span>Tundra (ee/aa/TT)</span>
+              </label>
+            </div>
+            <div class="col">
+              <label class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100">
+                <input
+                  class="form-check-input m-0 flex-shrink-0"
+                  type="radio"
+                  name="semiBaseCoat"
+                  [value]="'Tawny'"
+                  [(ngModel)]="semiBaseCoat"
+                />
+                <span>Tawny (ee/Aa/TT)</span>
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        <details class="card bg-light my-3" aria-label="Markings for your Geno">
+  <summary class="card-header fw-semibold">Select the Markings for your Geno</summary>
+  <div class="card-body">
+    <div class="align-items-center justify-content-between mb-3">
+      <small class="text-body-secondary">
+        You can only select up to 4 Common and Uncommon markings.<br />
+        Extremely Common Markings are free.<br />
+        Common and Uncommon selected: {{ selectedCommonAndUncommonCount }} / 4
+      </small>
+    </div>
+    @if (markingGroups.length > 0) {
+      @for (group of markingGroups; track group.rarity) {
+        <div class="mb-3 last:mb-0">
+          <h4 class="h6 text-body-secondary text-uppercase small fw-semibold mb-2">
+            {{ group.rarity }}
+          </h4>
+          <div class="row row-cols-1 row-cols-md-2 g-2">
+            @for (marking of group.markings; track marking.gene) {
+              <div class="col">
+                <div class="border rounded bg-white p-2 h-100">
+                  <div class="form-check">
+                    <input
+                      [id]="'marking-' + marking.gene"
+                      class="form-check-input"
+                      type="checkbox"
+                      [ngModel]="marking.selected"
+                      [disabled]="isMarkingDisabled(marking)"
+                      (ngModelChange)="setMarkingSelected(marking, $event)"
+                    />
+                    <label
+                      class="form-check-label fw-semibold"
+                      [for]="'marking-' + marking.gene"
+                    >
+                      {{ capitalize(marking.pheno) }}
+                      <span class="text-body-secondary fw-normal"
+                        >(n{{ marking.gene }})</span
+                      >
+                    </label>
+                  </div>
+
+                  @if (needsPointColor(marking) && marking.selected) {
+                    <div class="mt-2 ms-4">
+                      <label
+                        class="form-label small mb-1"
+                        [for]="'point-color-' + marking.gene"
+                      >
+                        Point color
+                      </label>
+                      <select
+                        [id]="'point-color-' + marking.gene"
+                        class="form-select form-select-sm"
+                        [(ngModel)]="marking.pointColor"
+                      >
+                        <option [ngValue]="undefined">Select a color...</option>
+                        @for (color of pointColorOptions; track color.code) {
+                          <option [ngValue]="color.code">
+                            {{ color.pheno }} (+{{ color.code }})
+                          </option>
+                        }
+                      </select>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+</details>
+      }
+
+      @if (geno.trim() || useSemiCustom) {
+        <div class="row g-3 mb-3 align-items-start">
+          @if (!useSemiCustom) {
+            <div class="col-12">
+              <fieldset class="border rounded p-3 h-100">
+                <legend class="float-none w-auto px-2 fs-6 fw-semibold">
+                  Physical Traits of the Geno
+                </legend>
+                @if (genoPhysicalTraits.length > 0) {
+                  <div class="form-text mb-2">
+                    Check each trait that is carried on this geno design.
+                  </div>
+                  @for (trait of genoPhysicalTraits; track $index; let index = $index) {
+                    <div class="form-check">
+                      <input
+                        [id]="'carried-physical-trait-' + index"
+                        class="form-check-input"
+                        type="checkbox"
+                        [(ngModel)]="trait.carried"
+                      />
+                      <label
+                        class="form-check-label fw-semibold"
+                        [for]="'carried-physical-trait-' + index"
+                      >
+                        {{ trait.name }}
+                      </label>
+                    </div>
+                  }
+                } @else {
+                  <p class="text-body-secondary mb-0">No physical traits listed in this Geno.</p>
+                }
+              </fieldset>
+            </div>
+          }
+
+  <div class="col-12">
+  <div class="border rounded bg-light p-3">
+    <div class="d-flex align-items-start gap-2">
+      <input
+        id="addingTraits"
+        class="form-check-input m-0 mt-1 flex-shrink-0"
+        type="checkbox"
+        [ngModel]="addingTraits"
+        (ngModelChange)="setAddingTraits($event)"
+      />
+      <div class="flex-grow-1">
+        <label class="form-check-label fw-bold" for="addingTraits">
+          ADDING PHYSICAL TRAITS
+        </label>
+        @if (useSemiCustom) {
+          <div class="form-text mt-0">Add physical traits to your semi-custom using SPW.</div>
+        } @else {
+          <div class="form-text mt-0">
+            Add physical traits not listed in this Geno using SPW.
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (addingTraits) {
+      <div class="border-top mt-3 pt-3" aria-label="Additional physical traits">
+        <h3 class="h6 fw-semibold mb-3">Physical traits to add</h3>
+        @if (additionalPhysicalTraits.length > 0) {
+          <div class="row row-cols-1 row-cols-md-2 g-2">
+            @for (trait of additionalPhysicalTraits; track trait.name; let index = $index) {
+              <div class="col">
+                <div class="border rounded bg-white p-2 h-100">
+                  <div class="d-flex align-items-center gap-2">
+                    <input
+                      [id]="'add-physical-trait-' + index"
+                      class="form-check-input m-0 flex-shrink-0"
+                      type="checkbox"
+                      [ngModel]="trait.selected"
+                      (ngModelChange)="setAddedPhysicalTraitSelected(trait, $event)"
+                    />
+                    <label
+                      class="form-check-label fw-semibold"
+                      [for]="'add-physical-trait-' + index"
+                    >
+                      {{ trait.name }}
+                    </label>
+                  </div>
+                  <div class="d-flex align-items-center gap-2 ms-4 mt-1">
+                    <input
+                      [id]="'carried-added-physical-trait-' + index"
+                      class="form-check-input m-0 flex-shrink-0"
+                      type="checkbox"
+                      [(ngModel)]="trait.carried"
+                      [disabled]="!trait.selected"
+                    />
+                    <label
+                      class="form-check-label fw-semibold"
+                      [for]="'carried-added-physical-trait-' + index"
+                    >
+                      Carried
+                    </label>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="text-body-secondary mb-0">
+            All available physical traits are already listed in this Geno.
+          </p>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+      @if (!useSemiCustom) {
+        <div class="col">
+          <label for="proofOfOwnership" class="form-label fw-semibold">
+            Proof of Ownership
+            <span
+              class="badge ms-1"
+              [class.text-bg-danger]="!proofOfOwnership.trim()"
+              [class.text-bg-success]="proofOfOwnership.trim().length > 0"
+              >REQUIRED</span
+            >
+          </label>
+          <input
+            id="proofOfOwnership"
+            type="text"
+            class="form-control"
+            [class.is-invalid]="!proofOfOwnership.trim()"
+            required
+            [(ngModel)]="proofOfOwnership"
+            placeholder="Paste proof of ownership link"
+          />
+        </div>
+
+
+      }
+      </div>
+    }
+<hr class="my-4" />
       <div class="row g-3 align-items-end mb-4">
         <div class="col">
           <label for="ownerOrTribe" class="form-label fw-semibold">
@@ -222,23 +550,30 @@
               type="checkbox"
               [ngModel]="soulPool"
               (ngModelChange)="setSoulPool($event)"
-              [disabled]="addingTraits || useHpTokens || usePotaRevive || usePotaMarkings"
+              [disabled]="
+                addingTraits || useHpTokens || usePotaRevive || usePotaMarkings || useSemiCustom
+              "
             />
             <label class="form-check-label fw-bold" for="soulPool">Soul Pool</label>
-            <div class="form-text">
-              Enable to add Soul Pool items aside from Soul Pool Water - Add those at the top
-            </div>
-            @if (addingTraits) {
-              <div class="form-text">Soul Pool is required while adding physical traits.</div>
+            @if (useSemiCustom) {
+              <div class="form-text">Soul Pool is required while using a SemiCustom.</div>
+            } @else {
+              <div class="form-text">
+                Enable to add Soul Pool items aside from Soul Pool Water - Add those at the top
+              </div>
+              @if (addingTraits) {
+                <div class="form-text">Soul Pool is required while adding physical traits.</div>
+              }
             }
           </div>
         </div>
       </section>
 
       @if (soulPool) {
-        <details class="card bg-light mb-3" aria-label="Soul Pool special items">
-          <summary class="card-header fw-semibold">Special Items</summary>
-          <div class="card-body">
+        @if (!useSemiCustom) {
+          <details class="card bg-light mb-3" aria-label="Soul Pool special items">
+            <summary class="card-header fw-semibold">Special Items</summary>
+            <div class="card-body">
               @if (isSubmissive) {
                 <div class="form-check mb-3">
                   <input
@@ -352,7 +687,8 @@
                 </div>
               }
             </div>
-        </details>
+          </details>
+        }
 
         <details class="card bg-light mb-3" aria-label="Soul Pool decor options">
           <summary class="card-header fw-semibold">Decor options</summary>
@@ -419,83 +755,133 @@
 
       <hr class="my-4" />
 
-      <div class="row g-3 mb-3">
-        <div class="col-12 col-md-6">
-          <label for="registeredName" class="form-label fw-semibold">Registered Name</label>
-          <input
-            id="registeredName"
-            type="text"
-            class="form-control"
-            [(ngModel)]="registeredName"
-            placeholder="Optional"
-          />
-        </div>
-        <div class="col-12 col-md-6">
-          <label for="nicknames" class="form-label fw-semibold">Nickname(s)</label>
-          <input
-            id="nicknames"
-            type="text"
-            class="form-control"
-            [(ngModel)]="nicknames"
-            placeholder="Optional"
-          />
-        </div>
-      </div>
-
-      <hr class="my-4" />
-
-      <section class="card bg-light mb-3" aria-label="Base coat options">
-        <div class="card-body">
-          <div class="form-check mb-2">
+      @if (useSemiCustom) {
+        <div class="border rounded p-3 mt-3">
+          <div class="form-check">
             <input
-              id="specialBaseCoat"
+              id="usePedigreePapers"
               class="form-check-input"
               type="checkbox"
-              [(ngModel)]="specialBaseCoat"
+              [ngModel]="usePedigreePapers"
+              (ngModelChange)="setUsePedigreePapers($event)"
+              name="usePedigreePapers"
             />
-            <label class="form-check-label fw-bold" for="specialBaseCoat">Special Base Coat</label>
+            <label class="form-check-label fw-semibold" for="usePedigreePapers">
+              Use Pedigree Papers to add an Special Base Coat
+            </label>
           </div>
 
-          @if (specialBaseCoat) {
-            @if (availableBaseCoatGroups.length === 0) {
-              <p class="mb-0">No base could be detected. Please provide a clearer Geno.</p>
-            } @else {
-              @if (maximumBaseCoats > 1) {
-                <p class="text-body-secondary">
-                  Select up to {{ maximumBaseCoats }} base coats for this Geno.
-                </p>
-              } @else {
-                <p class="text-body-secondary">Select one base coat.</p>
-              }
-              @for (group of availableBaseCoatGroups; track group.base) {
-                <h3 class="h6 fw-semibold mt-3">{{ group.base }}</h3>
-                <div class="row row-cols-1 row-cols-sm-2 g-2">
-                  @for (option of group.options; track option.name) {
-                    <div class="col">
-                      <label
-                        class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100"
-                      >
-                        <input
-                          [id]="'base-coat-' + option.name"
-                          class="form-check-input m-0 flex-shrink-0"
-                          type="checkbox"
-                          [(ngModel)]="option.selected"
-                          [disabled]="!option.selected && selectedBaseCoatCount >= maximumBaseCoats"
-                        />
-                        <span class="form-check-label fw-semibold">
-                          {{ option.name }}
-                        </span>
-                      </label>
-                    </div>
-                  }
+          @if (usePedigreePapers) {
+            <fieldset class="border rounded p-3 mt-3">
+              <legend class="float-none w-auto px-2 fs-6 fw-semibold">
+                Type of Pedigree Papers
+                <span
+                  class="badge ms-1"
+                  [class.text-bg-danger]="!pedigreePapers"
+                  [class.text-bg-success]="!!pedigreePapers"
+                >
+                  REQUIRED
+                </span>
+              </legend>
+              <div class="row row-cols-1 row-cols-md-2 g-2">
+                <div class="col">
+                  <label class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100">
+                    <input
+                      class="form-check-input m-0 flex-shrink-0"
+                      type="radio"
+                      name="pPapers"
+                      [value]="'Pedigree Papers'"
+                      [(ngModel)]="pedigreePapers"
+                    />
+                    <span>Pedigree Papers</span>
+                  </label>
                 </div>
-              }
-            }
-          } @else {
-            <p class="mb-0 mt-2">Base Coat - Guide Swatch</p>
+                <div class="col">
+                  <label class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100">
+                    <input
+                      class="form-check-input m-0 flex-shrink-0"
+                      type="radio"
+                      name="pPapers"
+                      [value]="'Forged Pedigree Papers'"
+                      [(ngModel)]="pedigreePapers"
+                    />
+                    <span>Forged Pedigree Papers</span>
+                  </label>
+                </div>
+              </div>
+            </fieldset>
           }
         </div>
-      </section>
+      }
+
+      @if (!useSemiCustom || (useSemiCustom && usePedigreePapers)) {
+        <section class="card bg-light mb-3" aria-label="Base coat options">
+          <div class="card-body">
+            <div class="form-check mb-2">
+              <input
+                id="specialBaseCoat"
+                class="form-check-input"
+                type="checkbox"
+                [(ngModel)]="specialBaseCoat"
+                [disabled]="useSemiCustom && usePedigreePapers"
+              />
+              <label class="form-check-label fw-bold" for="specialBaseCoat">
+                Special Base Coat
+              </label>
+            </div>
+
+            @if (specialBaseCoat) {
+              @if (availableBaseCoatGroups.length === 0) {
+                @if (useSemiCustom) {
+                  <p class="form-text">
+                    You haven't choose your Semi-Custom base, please select either Tundra or Tawny
+                    at the top.
+                  </p>
+                } @else {
+                  <p class="form-text">No base could be detected. Please provide a clearer Geno.</p>
+                }
+              } @else {
+                @if (maximumBaseCoats > 1) {
+                  <p class="text-body-secondary">
+                    Select up to {{ maximumBaseCoats }} base coats for this Geno.
+                  </p>
+                } @else {
+                  <p class="text-body-secondary">Select one base coat.</p>
+                }
+                @for (group of availableBaseCoatGroups; track group.base) {
+                  <h3 class="h6 fw-semibold mt-3">{{ group.base }}</h3>
+                  <div class="row row-cols-1 row-cols-sm-2 g-2">
+                    @for (option of group.options; track option.name) {
+                      <div class="col">
+                        <label
+                          class="border rounded bg-white p-2 d-flex align-items-center gap-2 h-100"
+                        >
+                          <input
+                            [id]="'base-coat-' + option.name"
+                            class="form-check-input m-0 flex-shrink-0"
+                            type="checkbox"
+                            [(ngModel)]="option.selected"
+                            [disabled]="
+                              !option.selected && selectedBaseCoatCount >= maximumBaseCoats
+                            "
+                          />
+                          <span class="form-check-label fw-semibold">
+                            {{ option.name }}
+                          </span>
+                        </label>
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            } @else {
+              <p class="form-text">
+                Leave this unclicked if you are using Base Coat - Guide Swatch
+              </p>
+            }
+          </div>
+        </section>
+      }
 
       <hr class="my-4" />
 
@@ -556,9 +942,7 @@
       </div>
       <hr />
       <fieldset class="mb-3">
-        <legend class="float-none w-auto px-2 fs-6 fw-semibold">
-          Design Central Form Type
-        </legend>
+        <legend class="float-none w-auto px-2 fs-6 fw-semibold">Design Central Form Type</legend>
         <div class="form-check">
           <input
             class="form-check-input"
@@ -609,7 +993,7 @@
       </fieldset>
       <hr />
       <div class="d-grid mb-3">
-        <button type="button" class="btn btn-primary" (click)="generarResultado()">
+        <button type="button" class="btn btn-primary" (click)="generateForms()">
           Generate result
         </button>
       </div>
@@ -658,6 +1042,6 @@
           Clear all
         </button>
       </div>
-    </div>
+  </div>
   </div>
 </main>

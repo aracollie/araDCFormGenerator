@@ -1,10 +1,25 @@
 import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MANE_TYPES } from '../shared/mane-types';
+import { MANE_TYPES, MANE_WITH_RARITY, RawManeType } from '../shared/mane-types';
 import { BUILD_TYPES } from '../shared/builds';
-import { ADDABLE_PHYSICAL_TRAIT_NAMES, BASE_COAT_ORDER, BaseName, DECOR_NAMES, HEALTH_DEFECTS, HEALTH_STATUSES, SPECIAL_BASE_COATS } from './dc-data';
+import {
+  ADDABLE_PHYSICAL_TRAIT_NAMES,
+  BASE_COAT_ORDER,
+  BaseName,
+  DECOR_NAMES,
+  HEALTH_DEFECTS,
+  HEALTH_STATUSES,
+  SPECIAL_BASE_COATS,
+} from './dc-data';
 import { mutationRules } from '../shared/mutations';
-
+import {
+  MarkingGroup,
+  MarkingOption,
+  buildMarkingGroups,
+  needsPointColor,
+  pointColors,
+  pointColorOptions,
+} from '../shared/markings';
 
 const GENOTYPE_LINE_PATTERN =
   /^(?:Genotype\s*:\s*)?[A-Za-z0-9+.-]+(?:\/[A-Za-z0-9+.-]+)+(?:\s*\/\/\s*[A-Za-z0-9+.-]+(?:\/[A-Za-z0-9+.-]+)+)?$/i;
@@ -14,6 +29,7 @@ type DecorOption = { name: string; checked: boolean; quantity: number | null };
 type DecorGroup = { type: string; options: DecorOption[] };
 type GenoPhysicalTrait = { name: string; carried: boolean };
 type AddablePhysicalTrait = { name: string; selected: boolean; carried: boolean };
+type AddableHealthDeffect = { name: string; selected: boolean};
 type GenderChangeMethod = 'potaToken' | 'metamorphosisMixture';
 
 @Component({
@@ -23,12 +39,19 @@ type GenderChangeMethod = 'potaToken' | 'metamorphosisMixture';
 })
 export class DCForms {
   protected readonly title = signal('DC Form Generator');
-  protected geno = '';
-  protected genoPhysicalTraits: GenoPhysicalTrait[] = [];
-  protected addingTraits = false;
+  markingGroups: MarkingGroup[] = buildMarkingGroups();
   protected addablePhysicalTraits: AddablePhysicalTrait[] = ADDABLE_PHYSICAL_TRAIT_NAMES.map(
     (name) => ({ name, selected: false, carried: false }),
   );
+  protected decorGroups: DecorGroup[] = DECOR_NAMES.map((group) => ({
+    type: group.type,
+    options: group.names.map((name) => ({ name, checked: false, quantity: 1 })),
+  }));
+  protected readonly pointColorOptions = pointColorOptions;
+  protected readonly needsPointColor = needsPointColor;
+  protected geno = '';
+  protected genoPhysicalTraits: GenoPhysicalTrait[] = [];
+  protected addingTraits = false;
   protected litter = '';
   protected proofOfOwnership = '';
   protected registeredName = '';
@@ -36,17 +59,32 @@ export class DCForms {
   protected ownerOrTribe = '';
   protected tribeOwned = false;
   protected soulPool = false;
+  protected useSemiCustom = false;
   protected useHpTokens = false;
   protected usePotaRevive = false;
   protected usePotaMarkings = false;
+  protected usePedigreePapers = false;
+  protected pedigreePapers = '';
+  protected semiBaseCoat = '';
+  protected semiGender = '';
+  protected semiSubmissive = false;
+  protected addingHealthDeffects = false;
+  protected addableHealthDeffects: AddableHealthDeffect[] = [...HEALTH_DEFECTS]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+    .map((name) => ({
+      name,
+      selected: false,
+    }));
+  protected semiMane: RawManeType | '' = '';
+  protected readonly semiManeGroups = (['Common', 'Uncommon'] as const).map((rarity) => ({
+    rarity,
+    manes: MANE_WITH_RARITY.filter((mane) => mane.rarity === rarity),
+  }));
   protected genderChangeMethod: GenderChangeMethod | '' = '';
   protected potaTokenQuantity: number | null = 1;
   protected finalGenoAndPheno = '';
   protected formType = 'Main Thread Form';
-  protected decorGroups: DecorGroup[] = DECOR_NAMES.map((group) => ({
-    type: group.type,
-    options: group.names.map((name) => ({ name, checked: false, quantity: 1 })),
-  }));
+
   protected specialBaseCoat = false;
   protected baseCoatOptions: BaseCoatOption[] = BASE_COAT_ORDER.flatMap((base: BaseName) =>
     SPECIAL_BASE_COATS[base].map((name) => ({ base, name, selected: false })),
@@ -58,6 +96,110 @@ export class DCForms {
   protected result = '';
   protected formResult = '';
   protected massRemoveResult = '';
+
+  private capitalize(value: string): string {
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
+
+  protected get selectedCommonAndUncommonCount(): number {
+    return this.markingGroups
+      .filter((group) => group.rarity === 'Common' || group.rarity === 'Uncommon')
+      .flatMap((group) => group.markings)
+      .filter((marking) => marking.selected).length;
+  }
+
+  // Adds the n for the geno and add the point color if merle or points - For semi-custom build
+  private formatMarkingGeno(marking: MarkingOption): string {
+    if (needsPointColor(marking) && marking.pointColor) {
+      return `n${marking.gene}+${marking.pointColor}`;
+    }
+    return `n${marking.gene}`;
+  }
+
+  // Gets the geno and Pheno to show it on screen and use it on the form
+  // TODO if points or merle its selected but not color, not show the geno or pheno, just "Must select color points for >MARKING<"
+  protected get semiGenoAndPheno(): string[] {
+    const base = this.semiBaseCoat.trim();
+    if (!base) {
+      return ['Must select a base coat', ''];
+    }
+
+    let geno = base === 'Tundra' ? 'ee/aa/TT' : 'ee/Aa/TT';
+    const markings = this.selectedMarkings;
+
+    if (markings.length === 0) {
+      return [geno, base];
+    }
+
+    const byOrder = (a: MarkingOption, b: MarkingOption) => a.placeOrder - b.placeOrder;
+
+    const startMarkings = markings.filter((m) => m.place === 'start').sort(byOrder);
+    const middleMarkings = markings.filter((m) => m.place === 'middle').sort(byOrder);
+    const endMarkings = markings.filter((m) => m.place === 'end').sort(byOrder);
+
+    // Building the geno
+    const orderedForGeno = [...startMarkings, ...middleMarkings, ...endMarkings];
+    const genoMarkings = orderedForGeno.map((m) => this.formatMarkingGeno(m)).join('/');
+    geno += `/${genoMarkings}`;
+
+    // Pheno: start + base + "with" + middle + end
+    const frontPheno = startMarkings.map((m) => this.formatMarkingPheno(m));
+    const backMarkings = [...middleMarkings, ...endMarkings].map((m) => this.formatMarkingPheno(m));
+    const backPheno = backMarkings.length > 0 ? [`with ${backMarkings.join(', ')}`] : [];
+    const phenotype = [...frontPheno, base, ...backPheno].filter(Boolean).join(' ');
+
+    return [geno, phenotype];
+  }
+
+  protected get selectedMarkings(): MarkingOption[] {
+    return this.markingGroups
+      .flatMap((group) => group.markings)
+      .filter((marking) => marking.selected);
+  }
+
+  isMarkingDisabled(marking: MarkingOption): boolean {
+    if (marking.rarity === 'Extremely Common') return false;
+    return !marking.selected && this.selectedCommonAndUncommonCount >= 4;
+  }
+
+  setMarkingSelected(marking: MarkingOption, selected: boolean): void {
+    if (
+      selected &&
+      !marking.selected &&
+      marking.rarity !== 'Extremely Common' &&
+      this.selectedCommonAndUncommonCount >= 4
+    ) {
+      return;
+    }
+    marking.selected = selected;
+    if (!selected && needsPointColor(marking)) {
+      marking.pointColor = undefined;
+    }
+  }
+
+  protected setUsePedigreePapers(enabled: boolean): void {
+    this.usePedigreePapers = enabled;
+    if (enabled) {
+      this.specialBaseCoat = true;
+    } else {
+      this.pedigreePapers = '';
+      this.specialBaseCoat = false;
+      this.baseCoatOptions.forEach((option) => (option.selected = false));
+    }
+  }
+
+  formatMarkingPheno(marking: MarkingOption): string {
+    if (needsPointColor(marking) && marking.pointColor) {
+      const color = this.capitalize(pointColors[marking.pointColor].pheno);
+      if (marking.gene === 'P') {
+        return `${color} Points`;
+      }
+      if (marking.gene === 'Mrl') {
+        return `Merle with ${color} Points`;
+      }
+    }
+    return this.capitalize(marking.pheno);
+  }
 
   protected get selectedBaseCoatCount(): number {
     const detectedBases = new Set(this.getBaseCoatSelection().bases);
@@ -127,11 +269,29 @@ export class DCForms {
     }));
   }
 
-  // Form needs to be Soul Pool if adding traits or HP tokens,
+  // Form needs to be Soul Pool if adding traits or HP tokens, semi-custom
   // or  selected to add any other item
   protected setSoulPool(enabled: boolean): void {
-    this.soulPool = enabled || this.addingTraits || this.useHpTokens;
+    this.soulPool = enabled || this.addingTraits || this.useHpTokens || this.useSemiCustom;
     if (this.soulPool) this.formType = 'Soul Pool Form';
+  }
+
+  protected setUseSemiCustom(enabled: boolean): void {
+    this.useSemiCustom = enabled;
+    if (enabled) {
+      this.setSoulPool(true);
+      return;
+    }
+
+    this.clearSemiCustomState();
+    this.specialBaseCoat = false;
+    this.baseCoatOptions.forEach((option) => {
+      option.selected = false;
+    });
+    this.setSoulPool(false);
+    if (!this.soulPool && this.formType === 'Soul Pool Form') {
+      this.formType = 'Main Thread Form';
+    }
   }
 
   protected setUseHpTokens(enabled: boolean): void {
@@ -153,6 +313,15 @@ export class DCForms {
     }
   }
 
+  protected setAddingHealthDeffects(enabled: boolean): void {
+    this.addingHealthDeffects = enabled;
+    if (!enabled) {
+      this.addableHealthDeffects.forEach((trait) => {
+        trait.selected = false;
+      });
+    }
+  }
+
   protected setAddedPhysicalTraitSelected(trait: AddablePhysicalTrait, selected: boolean): void {
     trait.selected = selected;
     if (selected) {
@@ -162,6 +331,7 @@ export class DCForms {
     }
   }
 
+  // When inputing the Geno on the field
   protected setGeno(value: string): void {
     const carriedTraits = new Map<string, boolean>();
     this.genoPhysicalTraits.forEach((trait) => carriedTraits.set(trait.name, trait.carried));
@@ -183,6 +353,25 @@ export class DCForms {
     });
   }
 
+  private clearSemiCustomState(): void {
+    this.semiMane = '';
+    this.usePedigreePapers = false;
+    this.pedigreePapers = '';
+    this.semiBaseCoat = '';
+    this.semiGender = '';
+    this.semiSubmissive = false;
+    this.addingHealthDeffects = false;
+    this.addableHealthDeffects.forEach((defect) => {
+      defect.selected = false;
+    });
+    this.markingGroups
+      .flatMap((group) => group.markings)
+      .forEach((marking) => {
+        marking.selected = false;
+        marking.pointColor = undefined;
+      });
+  }
+
   protected clearForm(): void {
     this.geno = '';
     this.genoPhysicalTraits = [];
@@ -198,6 +387,7 @@ export class DCForms {
     this.ownerOrTribe = '';
     this.tribeOwned = false;
     this.soulPool = false;
+    this.useSemiCustom = false;
     this.useHpTokens = false;
     this.usePotaRevive = false;
     this.usePotaMarkings = false;
@@ -213,6 +403,7 @@ export class DCForms {
     this.result = '';
     this.formResult = '';
     this.massRemoveResult = '';
+    this.clearSemiCustomState();
     this.decorGroups
       .flatMap((group) => group.options)
       .forEach((option) => {
@@ -224,38 +415,54 @@ export class DCForms {
     });
   }
 
+  // Set which bases are applicable to the geno or the semi and how many can show
   private getBaseCoatSelection(): {
     bases: BaseName[];
     maxSelections: number;
   } {
-    const phenotype = this.extractPhenotype() ?? this.geno;
-    const isChimera = /\bchimer(?:a|ism)\b/i.test(this.geno) || this.hasChimericGenotype() || phenotype.includes('//');
+    // For semi-customs just the Tundra or Tawny and only one
+    if (this.useSemiCustom) {
+      const isBaseName = (value: string | undefined): value is BaseName =>
+        value !== undefined && (BASE_COAT_ORDER as readonly string[]).includes(value);
 
-    console.log({ isChimera, phenotype, sides: phenotype.split('//') });
-
-    let possibleBases : BaseName[] = [];
-    let max = 0;
-
-    // If is Chimera both sides must be checked for bases
-    if (isChimera) {
-      const sides = phenotype.split('//');
-      for (const side of sides) {
-        let sideBases = this.getBasesForSide(side.trim());
-        possibleBases = possibleBases.concat(sideBases);
-        max += sideBases.length;
-
+      const semiBaseCoat = this.semiBaseCoat?.trim();
+      if (isBaseName(semiBaseCoat)) {
+        return { bases: [semiBaseCoat], maxSelections: 1 };
       }
-      possibleBases = Array.from(new Set(possibleBases)) as BaseName[];
-    }
-    else{
-      possibleBases = this.getBasesForSide(phenotype);
-      max = possibleBases.length
-    }
+      return { bases: [], maxSelections: 1 };
+      // For others depends if its chimera, cross or a combo
+    } else {
+      const phenotype = this.extractPhenotype() ?? this.geno;
+      const isChimera =
+        /\bchimer(?:a|ism)\b/i.test(this.geno) ||
+        this.hasChimericGenotype() ||
+        phenotype.includes('//');
 
-    return { bases: possibleBases, maxSelections: max };
+      console.log({ isChimera, phenotype, sides: phenotype.split('//') });
+
+      let possibleBases: BaseName[] = [];
+      let max = 0;
+
+      // If is Chimera both sides must be checked for bases
+      if (isChimera) {
+        const sides = phenotype.split('//');
+        for (const side of sides) {
+          let sideBases = this.getBasesForSide(side.trim());
+          possibleBases = possibleBases.concat(sideBases);
+          max += sideBases.length;
+        }
+        possibleBases = Array.from(new Set(possibleBases)) as BaseName[];
+      } else {
+        possibleBases = this.getBasesForSide(phenotype);
+        max = possibleBases.length;
+      }
+
+      return { bases: possibleBases, maxSelections: max };
+    }
   }
 
-  private getBasesForSide(phenotype: string): BaseName[]{
+  // Return an array of bases that are on a pheno side
+  private getBasesForSide(phenotype: string): BaseName[] {
     const hasMutation = (targetName: string) =>
       mutationRules.some(([name, pattern]) => name === targetName && pattern.test(phenotype));
 
@@ -277,7 +484,7 @@ export class DCForms {
       }
     }
 
-    // Must be seal, not restricted seal
+    // For seal to be covering base must be seal, not restricted seal
     const seal = /\bseal\b/i.test(phenotype) && !/\brestricted\s+seal\b/i.test(phenotype);
 
     // Seal only show bases if bloodmark is present
@@ -320,10 +527,13 @@ export class DCForms {
     return base ? [base] : [];
   }
 
+  // Return a base if its on the geno - NOT FOR ROAN
   private findBase(text: string): BaseName | undefined {
     return BASE_COAT_ORDER.find((base) => new RegExp(`\\b${base}\\b`, 'i').test(text));
   }
 
+  // Physical traits on Form must show like:
+  // Physical Trait - name
   private normalizePhysicalTrait(value: string): string {
     return value
       .trim()
@@ -332,6 +542,8 @@ export class DCForms {
       .trim();
   }
 
+  // Non Physical traits on Form must show like:
+  // Trait - name
   private normalizeTrait(value: string): string {
     return value
       .trim()
@@ -417,62 +629,205 @@ export class DCForms {
       .some((line) => GENOTYPE_LINE_PATTERN.test(line.trim()) && line.includes('//'));
   }
 
-  protected generarResultado(): void {
-    var error = false;
-    this.result = '';
-    this.formResult = '';
-    this.massRemoveResult = '';
-    const finalGenoAndPhenoLines = this.usePotaMarkings
-      ? this.finalGenoAndPheno
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter(Boolean)
-      : [];
-    const hasValidFinalGenoAndPheno =
-      finalGenoAndPhenoLines.length === 2 && GENOTYPE_LINE_PATTERN.test(finalGenoAndPhenoLines[0]);
-    if (this.usePotaMarkings && !hasValidFinalGenoAndPheno) {
-      this.result +=
-        '<br>FINAL GENO AND PHENO must contain a valid genotype and phenotype on two lines.<br>Remember to use the Official POTA Calculator.';
-      error = true;
-    }
-    const finalGenotype = hasValidFinalGenoAndPheno
-      ? finalGenoAndPhenoLines[0].replace(/^Genotype\s*:\s*/i, '')
-      : undefined;
-    const finalPhenotype = hasValidFinalGenoAndPheno
-      ? finalGenoAndPhenoLines[1].replace(/^Phenotype\s*:\s*/i, '').trim()
-      : undefined;
-    const missingRequiredFields: string[] = [];
-    if (!this.geno.trim()) missingRequiredFields.push('Geno');
-    if (!this.litter.trim()) missingRequiredFields.push('Litter or lineage information ');
-    if (!this.proofOfOwnership.trim()) missingRequiredFields.push('Proof of Ownership');
+  private checkCommonErrors(
+    selectedDecor: (typeof this.decorGroups)[number]['options'],
+    selectedAddedTraits: typeof this.selectedAddedPhysicalTraits,
+    baseCoatSelection: ReturnType<typeof this.getBaseCoatSelection>,
+    detectedBases: Set<string>,
+    selectedBaseCoats: typeof this.baseCoatOptions,
+    missingRequiredFields: string[],
+    options?: {
+      emptySpecialBaseMessage?: string;
+    },
+  ): string[] {
+    const errors: string[] = [];
+
     if (!this.ownerOrTribe.trim()) {
       missingRequiredFields.push(this.tribeOwned ? 'Tribe' : 'Owner - Tokotna Username');
     }
-    if (!this.designer.trim()) missingRequiredFields.push('Designer');
+    if (!this.designer.trim()) {
+      missingRequiredFields.push('Designer');
+    }
     if (missingRequiredFields.length > 0) {
-      this.result += `Please fill all the required values before generating:<ul>${missingRequiredFields.map((field) => `<li>${field}</li>`).join('')}</ul>`;
-      error = true;
+      errors.push(
+        `Please fill all the required values before generating:<ul>${missingRequiredFields.map((field) => `<li>${field}</li>`).join('')}</ul>`,
+      );
     }
+
     if (!this.tribeOwned && this.ownerHasSpaces) {
-      this.result += '<br>Owner usernames cannot contain spaces.';
-      error = true;
+      errors.push('Owner usernames cannot contain spaces.');
     }
-    const selectedDecor = this.decorGroups
-      .flatMap((group) => group.options)
-      .filter((option) => option.checked);
-    const selectedAddedTraits = this.selectedAddedPhysicalTraits;
+
     if (this.addingTraits && selectedAddedTraits.length === 0) {
-      this.result += '<br>Select at least one physical trait to add.';
-      error = true;
+      errors.push('Select at least one physical trait to add.');
     }
+
     const selectedBgStones =
       this.decorGroups
         .find((group) => group.type === 'BG Stones')
         ?.options.filter((option) => option.checked) ?? [];
     if (selectedBgStones.length > 1 || selectedBgStones.some((option) => option.quantity !== 1)) {
-      this.result += '<br>Select only one BG stone with a quantity of 1.';
-      error = true;
+      errors.push('Select only one BG stone with a quantity of 1.');
     }
+
+    if (
+      this.soulPool &&
+      selectedDecor.some(
+        (option) =>
+          !Number.isInteger(option.quantity) || option.quantity === null || option.quantity < 1,
+      )
+    ) {
+      errors.push('Enter a whole quantity of at least 1 for each selected decor item.');
+    }
+
+    if (this.specialBaseCoat) {
+      const staleSelections = this.baseCoatOptions.filter(
+        (option) => option.selected && !detectedBases.has(option.base),
+      );
+      if (staleSelections.length > 0) {
+        staleSelections.forEach((option) => (option.selected = false));
+        errors.push('Selections for bases not present in this Geno were cleared.');
+      }
+    }
+
+    if (this.specialBaseCoat && selectedBaseCoats.length === 0) {
+      errors.push(
+        options?.emptySpecialBaseMessage ??
+          'Select at least one special base coat from the detected bases, or uncheck special bases.',
+      );
+    }
+
+    if (this.specialBaseCoat && selectedBaseCoats.length > baseCoatSelection.maxSelections) {
+      errors.push(
+        `Select no more than ${baseCoatSelection.maxSelections} base coat${baseCoatSelection.maxSelections === 1 ? '' : 's'} for this Geno.`,
+      );
+    }
+
+    return errors;
+  }
+
+  protected checkForErrorsSemiCustom(
+    selectedDecor: (typeof this.decorGroups)[number]['options'],
+    selectedAddedTraits: typeof this.selectedAddedPhysicalTraits,
+    baseCoatSelection: ReturnType<typeof this.getBaseCoatSelection>,
+    detectedBases: Set<string>,
+    selectedBaseCoats: typeof this.baseCoatOptions,
+  ): {
+    errors: string[];
+    hasDeceasedMarker: boolean;
+    health: string | undefined;
+  } {
+    const errors: string[] = [];
+    const missingRequiredFields: string[] = [];
+
+    if (!this.semiGender.trim()) {
+      missingRequiredFields.push('Gender');
+    }
+    if (!this.semiBaseCoat.trim()) {
+      missingRequiredFields.push('Base Coat');
+    }
+    if (!this.semiMane) {
+      missingRequiredFields.push('Mane');
+    }
+
+    errors.push(
+      ...this.checkCommonErrors(
+        selectedDecor,
+        selectedAddedTraits,
+        baseCoatSelection,
+        detectedBases,
+        selectedBaseCoats,
+        missingRequiredFields,
+        {
+          emptySpecialBaseMessage:
+            'Select at least one special base coat from the detected bases, or uncheck Use Pedigree Papers.',
+        },
+      ),
+    );
+
+    if (!this.semiBaseCoat.trim()) {
+      errors.push('Select whether the Semi-Custom base coat is Tundra or Tawny.');
+    }
+
+    const missingPointColor = this.markingGroups
+      .flatMap((group) => group.markings)
+      .filter((marking) => marking.selected && needsPointColor(marking) && !marking.pointColor);
+    if (missingPointColor.length > 0) {
+      errors.push(
+        `Select a point color for: ${missingPointColor.map((m) => this.capitalize(m.pheno)).join(', ')}.`,
+      );
+    }
+
+    if (this.selectedCommonAndUncommonCount > 4) {
+      errors.push('Select no more than 4 markings across Common and Uncommon.');
+    }
+
+    if (this.usePedigreePapers) {
+      if (!this.pedigreePapers.trim()) {
+        errors.push('Select which type of Pedigree Paper are you using.');
+      }
+      if (!this.specialBaseCoat) {
+        errors.push('Special Base Coat must be enabled when using Pedigree Papers.');
+      }
+    }
+
+    return {
+      errors,
+      hasDeceasedMarker: false,
+      health: undefined,
+    };
+  }
+
+  protected checkForErrorsNotSemiCustom(
+    genoLines: string[],
+    status: RegExpMatchArray | null | undefined,
+    selectedDecor: (typeof this.decorGroups)[number]['options'],
+    selectedAddedTraits: typeof this.selectedAddedPhysicalTraits,
+    baseCoatSelection: ReturnType<typeof this.getBaseCoatSelection>,
+    detectedBases: Set<string>,
+    selectedBaseCoats: typeof this.baseCoatOptions,
+    hasValidFinalGenoAndPheno: boolean,
+    getValue: (source: string, label: string) => string | undefined,
+    normalizeHealth: (value: string) => string | undefined,
+  ): {
+    errors: string[];
+    hasDeceasedMarker: boolean;
+    health: string | undefined;
+  } {
+    if (this.useSemiCustom) {
+      return this.checkForErrorsSemiCustom(
+        selectedDecor,
+        selectedAddedTraits,
+        baseCoatSelection,
+        detectedBases,
+        selectedBaseCoats,
+      );
+    }
+
+    const errors: string[] = [];
+    const missingRequiredFields: string[] = [];
+
+    if (!this.geno.trim()) missingRequiredFields.push('Geno');
+    if (!this.litter.trim()) missingRequiredFields.push('Litter or lineage information ');
+    if (!this.proofOfOwnership.trim()) missingRequiredFields.push('Proof of Ownership');
+
+    errors.push(
+      ...this.checkCommonErrors(
+        selectedDecor,
+        selectedAddedTraits,
+        baseCoatSelection,
+        detectedBases,
+        selectedBaseCoats,
+        missingRequiredFields,
+      ),
+    );
+
+    if (this.usePotaMarkings && !hasValidFinalGenoAndPheno) {
+      errors.push(
+        'FINAL GENO AND PHENO must contain a valid genotype and phenotype on two lines.<br>Remember to use the Official POTA Calculator.',
+      );
+    }
+
     if (
       this.soulPool &&
       selectedDecor.length === 0 &&
@@ -483,10 +838,11 @@ export class DCForms {
       !this.genderChangeMethod &&
       !this.useHpTokens
     ) {
-      this.result +=
-        '<br>Select at least one item for Soul Pool. If you are not using any, uncheck the checkbox.';
-      error = true;
+      errors.push(
+        'Select at least one item for Soul Pool. If you are not using any, uncheck the checkbox.',
+      );
     }
+
     if (
       this.soulPool &&
       this.usePotaMarkings &&
@@ -494,47 +850,105 @@ export class DCForms {
         this.potaTokenQuantity === null ||
         this.potaTokenQuantity < 1)
     ) {
-      this.result += '<br>Enter a whole quantity of at least 1 for PotA Tokens.';
-      error = true;
+      errors.push('Enter a whole quantity of at least 1 for PotA Tokens.');
     }
+
+    if (this.specialBaseCoat && detectedBases.size === 0) {
+      errors.push('No base could be detected. Please provide a clearer Geno.');
+    }
+
+    const identityLine = genoLines.find((line) =>
+      /^(?:\d+\)\s*)?(?:Male|Female)\s*(?:-|,)\s*.+\bMane\b/i.test(line),
+    );
+    const identity = identityLine?.match(
+      /^(?:\d+\)\s*)?(Male|Female)\s*(?:-|,)\s*(.+?)\s*Mane\b(?:\s*\(([^)]+?)\s+Variant\))?/i,
+    );
+    const originalGender = getValue(this.geno, 'Gender') ?? identity?.[1];
     if (
-      this.soulPool &&
-      selectedDecor.some(
-        (option) =>
-          !Number.isInteger(option.quantity) || option.quantity === null || option.quantity < 1,
-      )
+      this.genderChangeMethod &&
+      !/^female$/i.test(originalGender?.trim() ?? '') &&
+      !/^male$/i.test(originalGender?.trim() ?? '')
     ) {
-      this.result += '<br>Enter a whole quantity of at least 1 for each selected decor item.';
-      error = true;
+      errors.push('Gender must be Male or Female to change it.');
     }
+
+    const healthFromStatus = status?.[3] ? `${status[2]} - ${status[3]}` : status?.[2];
+    const healthFromField = getValue(this.geno, 'Health Status');
+    const rawHealth =
+      healthFromField?.includes('-') || !status?.[3]
+        ? (healthFromField ?? healthFromStatus)
+        : healthFromStatus;
+    const hasDeceasedMarker =
+      this.hasDeceasedMarker && Boolean(rawHealth && /\bDECEASED\b/i.test(rawHealth));
+    if (this.usePotaRevive && !hasDeceasedMarker) {
+      errors.push(
+        'To use a PotA Token to revive, the Geno must include DECEASED in its Health Status.',
+      );
+    }
+
+    const healthForNormalization =
+      this.usePotaRevive && rawHealth
+        ? (() => {
+            const match = rawHealth.trim().match(/^(Healthy|Inbred)(?:\s*-\s*(.+))?$/i);
+            if (!match || match[2] === undefined) return rawHealth;
+
+            const remainingDefects = match[2]
+              .split(',')
+              .map((defect) => defect.trim())
+              .filter((defect) => !/^DECEASED$/i.test(defect));
+            return `${match[1]}${remainingDefects.length ? ` - ${remainingDefects.join(', ')}` : ''}`;
+          })()
+        : rawHealth;
+
+    const health =
+      healthForNormalization?.trim() && !/^unknown$/i.test(healthForNormalization.trim())
+        ? normalizeHealth(healthForNormalization)
+        : undefined;
+
+    if (
+      healthForNormalization?.trim() &&
+      !/^unknown$/i.test(healthForNormalization.trim()) &&
+      !health
+    ) {
+      errors.push(
+        `Health Status must be Healthy or Inbred, optionally followed by a comma-separated list of: ${HEALTH_DEFECTS.join(', ')}.`,
+      );
+    }
+
+    return { errors, hasDeceasedMarker, health };
+  }
+
+  protected generateForms(): void {
+    this.result = '';
+    this.formResult = '';
+    this.massRemoveResult = '';
+
+    const finalGenoAndPhenoLines = this.usePotaMarkings
+      ? this.finalGenoAndPheno
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+      : [];
+    const hasValidFinalGenoAndPheno =
+      finalGenoAndPhenoLines.length === 2 && GENOTYPE_LINE_PATTERN.test(finalGenoAndPhenoLines[0]);
+    const finalGenotype = hasValidFinalGenoAndPheno
+      ? finalGenoAndPhenoLines[0].replace(/^Genotype\s*:\s*/i, '')
+      : undefined;
+    const finalPhenotype = hasValidFinalGenoAndPheno
+      ? finalGenoAndPhenoLines[1].replace(/^Phenotype\s*:\s*/i, '').trim()
+      : undefined;
+
+    const selectedDecor = this.decorGroups
+      .flatMap((group) => group.options)
+      .filter((option) => option.checked);
+    const selectedAddedTraits = this.selectedAddedPhysicalTraits;
+
     const baseCoatSelection = this.getBaseCoatSelection();
     const detectedBases = new Set(baseCoatSelection.bases);
-    if (this.specialBaseCoat && detectedBases.size === 0) {
-      this.result += '<br>No base could be detected. Please provide a clearer Geno.';
-      error = true;
-    }
-    if (this.specialBaseCoat) {
-      const staleSelections = this.baseCoatOptions.filter(
-        (option) => option.selected && !detectedBases.has(option.base),
-      );
-      if (staleSelections.length > 0) {
-        staleSelections.forEach((option) => (option.selected = false));
-        this.result += '<br>Selections for bases not present in this Geno were cleared.';
-        error = true;
-      }
-    }
     const selectedBaseCoats = this.baseCoatOptions.filter(
       (option) => option.selected && detectedBases.has(option.base),
     );
-    if (this.specialBaseCoat && selectedBaseCoats.length === 0) {
-      this.result +=
-        '<br>Select at least one special base coat from the detected bases, or uncheck special bases.';
-      error = true;
-    }
-    if (this.specialBaseCoat && selectedBaseCoats.length > baseCoatSelection.maxSelections) {
-      this.result += `<br>Select no more than ${baseCoatSelection.maxSelections} base coat${baseCoatSelection.maxSelections === 1 ? '' : 's'} for this Geno.`;
-      error = true;
-    }
+
     const genoLines = this.geno.split(/\r?\n/).map((line) => line.trim());
     const fieldLabelPattern =
       /^(?:Build|Breed|Gender|Mane(?: Type)?|Genotype|Phenotype|Hierarchy(?: Status)?|Health Status|Physical Traits|Non-Physical Traits|Hereditary Traits|Traits|Base Coats?|Lineage|Sire|Dam)\s*:?\s*$/i;
@@ -562,6 +976,66 @@ export class DCForms {
       }
       return undefined;
     };
+
+    const normalizeHealth = (value: string): string | undefined => {
+      const match = value.trim().match(/^(Healthy|Inbred)(?:\s*-\s*(.+))?$/i);
+      if (!match) return undefined;
+
+      const healthStatus = HEALTH_STATUSES.find(
+        (option) => option.toLowerCase() === match[1].toLowerCase(),
+      );
+      if (!healthStatus) return undefined;
+      if (match[2] === undefined) return healthStatus;
+
+      const defectNames = match[2].split(',').map((defect) => defect.trim());
+      if (defectNames.some((defect) => !defect)) return undefined;
+
+      const normalizedDefects: string[] = [];
+      for (const defectName of defectNames) {
+        const defect = HEALTH_DEFECTS.find(
+          (option) => option.toLowerCase() === defectName.toLowerCase(),
+        );
+        if (!defect || normalizedDefects.includes(defect)) return undefined;
+        normalizedDefects.push(defect);
+      }
+
+      return `${healthStatus} - ${normalizedDefects.join(', ')}`;
+    };
+
+    const statusLine = genoLines.find((line) =>
+      /^(?:Submissive|Average)\s*-\s*(?:Healthy|Inbred)\b/i.test(line),
+    );
+    const status = statusLine?.match(
+      /^(Submissive|Average)\s*-\s*(Healthy|Inbred)(?:\s*-\s*(.+))?/i,
+    );
+
+    const { errors, health } = this.useSemiCustom
+      ? this.checkForErrorsSemiCustom(
+          selectedDecor,
+          selectedAddedTraits,
+          baseCoatSelection,
+          detectedBases,
+          selectedBaseCoats,
+        )
+      : this.checkForErrorsNotSemiCustom(
+          genoLines,
+          status,
+          selectedDecor,
+          selectedAddedTraits,
+          baseCoatSelection,
+          detectedBases,
+          selectedBaseCoats,
+          hasValidFinalGenoAndPheno,
+          getValue,
+          normalizeHealth,
+        );
+
+    if (errors.length > 0) {
+      this.result = errors.map((err) => `<br>${err}`).join('');
+      this.formResult = this.result;
+      return;
+    }
+
     const escapeHtml = (value: string): string =>
       value.replace(/[&<>"'*\[\]]/g, (character) => {
         const entities: Record<string, string> = {
@@ -576,67 +1050,58 @@ export class DCForms {
         };
         return entities[character];
       });
+
+    const [semiGeno, semiPheno] = this.semiGenoAndPheno;
+
     const identityLine = genoLines.find((line) =>
       /^(?:\d+\)\s*)?(?:Male|Female)\s*(?:-|,)\s*.+\bMane\b/i.test(line),
     );
     const identity = identityLine?.match(
       /^(?:\d+\)\s*)?(Male|Female)\s*(?:-|,)\s*(.+?)\s*Mane\b(?:\s*\(([^)]+?)\s+Variant\))?/i,
     );
-    const originalGender = getValue(this.geno, 'Gender') ?? identity?.[1];
+    const originalGender = this.useSemiCustom
+      ? this.semiGender
+      : (getValue(this.geno, 'Gender') ?? identity?.[1]);
     let gender = originalGender;
-    if (this.genderChangeMethod) {
-      if (/^female$/i.test(originalGender?.trim() ?? '')) {
-        gender = 'Male';
-      } else if (/^male$/i.test(originalGender?.trim() ?? '')) {
-        gender = 'Female';
-      } else {
-        this.result += '<br>Gender must be Male or Female to change it.';
-        error = true;
-      }
+    if (!this.useSemiCustom && this.genderChangeMethod) {
+      gender = /^female$/i.test(originalGender?.trim() ?? '') ? 'Male' : 'Female';
     }
     const rawManeType =
       getValue(this.geno, 'Mane Type') ??
       getValue(this.geno, 'Mane') ??
       (identity ? `${identity[2]}${identity[3] ? ` (${identity[3]})` : ''}` : undefined);
-    const maneType = MANE_TYPES.find(
-      (mane) => mane.toLowerCase() === rawManeType?.trim().toLowerCase(),
-    );
+    const maneType = this.useSemiCustom
+      ? this.semiMane || undefined
+      : MANE_TYPES.find((mane) => mane.toLowerCase() === rawManeType?.trim().toLowerCase());
     const maneTypePlaceholder = `(${MANE_TYPES.join('/')})`;
-    const statusLine = genoLines.find((line) =>
-      /^(?:Submissive|Average)\s*-\s*(?:Healthy|Inbred)\b/i.test(line),
-    );
-    const status = statusLine?.match(
-      /^(Submissive|Average)\s*-\s*(Healthy|Inbred)(?:\s*-\s*(.+))?/i,
-    );
     const normalizeBuildLine = (line: string): string =>
       line
         .trim()
         .toLowerCase()
         .replace(/\s*-\s*/g, '-')
         .replace(/\s+/g, ' ');
-    const buildType = BUILD_TYPES.find((build) =>
-      genoLines.some((line) =>
-        normalizeBuildLine(line).includes(normalizeBuildLine(build.genoLine)),
-      ),
-    );
+    const buildType = this.useSemiCustom
+      ? BUILD_TYPES.find((build) => build.genoLine === 'Tokota')
+      : BUILD_TYPES.find((build) =>
+          genoLines.some((line) =>
+            normalizeBuildLine(line).includes(normalizeBuildLine(build.genoLine)),
+          ),
+        );
     const breed = buildType?.breed ?? getValue(this.geno, 'Breed');
     const genotypeIndex = genoLines.findIndex((line) => GENOTYPE_LINE_PATTERN.test(line));
     const originalGenotype =
       getValue(this.geno, 'Genotype') ??
       (genotypeIndex >= 0 ? genoLines[genotypeIndex].replace(/^Genotype\s*:\s*/i, '') : undefined);
-    const genotype = finalGenotype ?? originalGenotype;
+    const genotype = this.useSemiCustom ? semiGeno : (finalGenotype ?? originalGenotype);
     const originalPhenotype = getValue(this.geno, 'Phenotype') ?? this.extractPhenotype();
-    const phenotype = finalPhenotype ?? originalPhenotype;
-    let mutations: string[] = [];
+    const phenotype = this.useSemiCustom ? semiPheno : (finalPhenotype ?? originalPhenotype);
 
-    // If not chimera, all nmutations goes with Mutation -
+    let mutations: string[] = [];
     if (!this.hasChimericGenotype()) {
       mutations = mutationRules
         .filter(([name, pattern]) => pattern.test(phenotype ?? ''))
         .map(([name]) => `Mutation - ${name}`);
-    }
-    // If there are mutations on the left side of the geno, it goes with Chimera Mutation -
-    else {
+    } else {
       const phenoSides = (phenotype ?? '').split('//');
       const leftMutations = mutationRules
         .filter(([_, pattern]) => pattern.test(phenoSides[0] ?? ''))
@@ -740,78 +1205,26 @@ export class DCForms {
     const baseCoats = this.specialBaseCoat
       ? selectedBaseCoats.map((option) => `Base Coat - ${option.name}`)
       : ['Base Coat - Guide Swatch'];
-    const healthFromStatus = status?.[3] ? `${status[2]} - ${status[3]}` : status?.[2];
-    const healthFromField = getValue(this.geno, 'Health Status');
-    const rawHealth =
-      healthFromField?.includes('-') || !status?.[3]
-        ? (healthFromField ?? healthFromStatus)
-        : healthFromStatus;
-    const hasDeceasedMarker =
-      this.hasDeceasedMarker && Boolean(rawHealth && /\bDECEASED\b/i.test(rawHealth));
-    if (this.usePotaRevive && !hasDeceasedMarker) {
-      this.result +=
-        '<br>To use a PotA Token to revive, the Geno must include DECEASED in its Health Status.';
-      error = true;
-    }
-    const healthForNormalization =
-      this.usePotaRevive && rawHealth
-        ? (() => {
-            const match = rawHealth.trim().match(/^(Healthy|Inbred)(?:\s*-\s*(.+))?$/i);
-            if (!match || match[2] === undefined) return rawHealth;
 
-            const remainingDefects = match[2]
-              .split(',')
-              .map((defect) => defect.trim())
-              .filter((defect) => !/^DECEASED$/i.test(defect));
-            return `${match[1]}${remainingDefects.length ? ` - ${remainingDefects.join(', ')}` : ''}`;
-          })()
-        : rawHealth;
-    const normalizeHealth = (value: string): string | undefined => {
-      const match = value.trim().match(/^(Healthy|Inbred)(?:\s*-\s*(.+))?$/i);
-      if (!match) return undefined;
-
-      const healthStatus = HEALTH_STATUSES.find(
-        (option) => option.toLowerCase() === match[1].toLowerCase(),
-      );
-      if (!healthStatus) return undefined;
-      if (match[2] === undefined) return healthStatus;
-
-      const defectNames = match[2].split(',').map((defect) => defect.trim());
-      if (defectNames.some((defect) => !defect)) return undefined;
-
-      const normalizedDefects: string[] = [];
-      for (const defectName of defectNames) {
-        const defect = HEALTH_DEFECTS.find(
-          (option) => option.toLowerCase() === defectName.toLowerCase(),
-        );
-        if (!defect || normalizedDefects.includes(defect)) return undefined;
-        normalizedDefects.push(defect);
-      }
-
-      return `${healthStatus} - ${normalizedDefects.join(', ')}`;
-    };
-    const health =
-      healthForNormalization?.trim() && !/^unknown$/i.test(healthForNormalization.trim())
-        ? normalizeHealth(healthForNormalization)
-        : undefined;
-    if (
-      healthForNormalization?.trim() &&
-      !/^unknown$/i.test(healthForNormalization.trim()) &&
-      !health
-    ) {
-      this.result += `<br>Health Status must be Healthy or Inbred, optionally followed by a comma-separated list of: ${HEALTH_DEFECTS.join(', ')}.`;
-      error = true;
-    }
-    if (error) {
-      this.formResult = this.result;
-      return;
-    }
     const healthPlaceholder = `(${HEALTH_STATUSES.join('/')}) - (${HEALTH_DEFECTS.join(', ')})`;
-    const hierarchyStatus = this.useHpTokens
-      ? 'Average'
-      : (getValue(this.geno, 'Hierarchy Status') ??
-        getValue(this.geno, 'Hierarchy') ??
-        status?.[1]);
+    const selectedSemiHealthDefects = this.addableHealthDeffects
+      .filter((defect) => defect.selected)
+      .map((defect) => defect.name.trim())
+      .filter(Boolean);
+    const semiHealth =
+      selectedSemiHealthDefects.length > 0
+        ? `Healthy - ${selectedSemiHealthDefects.join(', ')}`
+        : 'Healthy';
+    const effectiveHealth = this.useSemiCustom ? semiHealth : health;
+    const hierarchyStatus = this.useSemiCustom
+      ? this.semiSubmissive
+        ? 'Submissive'
+        : 'Average'
+      : this.useHpTokens
+        ? 'Average'
+        : (getValue(this.geno, 'Hierarchy Status') ??
+          getValue(this.geno, 'Hierarchy') ??
+          status?.[1]);
     const redPlaceholder = (value: string): string =>
       `<span class="text-danger">${escapeHtml(value)}</span>`;
     const renderValue = (value: string | undefined, placeholder: string): string =>
@@ -853,7 +1266,7 @@ export class DCForms {
       `**Genotype:** ${renderValue(genotype, 'add information here')}`,
       `**Phenotype:** ${renderValue(phenotype, 'add information here')}`,
       `**Hierarchy Status:** ${renderValue(hierarchyStatus, '(Submissive/Average)')}`,
-      `**Health Status:** ${renderValue(health, healthPlaceholder)}`,
+      `**Health Status:** ${renderValue(effectiveHealth, healthPlaceholder)}`,
       '**Mutations:**',
       ...mutations,
       '',
@@ -900,20 +1313,25 @@ export class DCForms {
         : []),
     ].join('\n');
 
-    const normalizedGeno = this.geno
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .join('\n');
+    const normalizedGeno = this.useSemiCustom
+      ? `Using Bank Semi-Custom\nGenotype: ${semiGeno}\nPhenotype: ${semiPheno}`
+      : this.geno
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .join('\n');
 
     if (this.formType === 'Soul Pool Form') {
-      const potaTokenQuantity =
-        (this.usePotaRevive ? 1 : 0) +
-        (this.usePotaMarkings ? (this.potaTokenQuantity ?? 0) : 0) +
-        (this.genderChangeMethod === 'potaToken' ? 1 : 0);
+      const potaTokenQuantity = this.useSemiCustom
+        ? 0
+        : (this.usePotaRevive ? 1 : 0) +
+          (this.usePotaMarkings ? (this.potaTokenQuantity ?? 0) : 0) +
+          (this.genderChangeMethod === 'potaToken' ? 1 : 0);
       const massRemoveItems = [
+        ...(this.useSemiCustom ? ['Semi-Custom Tokota x 1'] : []),
+        ...(this.usePedigreePapers && this.pedigreePapers ? [this.pedigreePapers + ' x 1'] : []),
         ...(potaTokenQuantity > 0 ? [`PotA Token x ${potaTokenQuantity}`] : []),
-        ...(this.genderChangeMethod === 'metamorphosisMixture'
+        ...(!this.useSemiCustom && this.genderChangeMethod === 'metamorphosisMixture'
           ? ['Metamorphosis Mixture x 1']
           : []),
         ...(selectedAddedTraits.length > 0
@@ -939,22 +1357,27 @@ export class DCForms {
             '**Design Requests**: <span class="text-danger">(eye color, choice of free background, design preferences, etc.)</span>',
           ]
         : [
-            this.specialBaseCoat
-              ? `**Base coat from**: ${selectedBaseCoats.map((option) => option.name).join(' / ')} <span class="text-danger">Swatch available due to [Sire/DS/SDD/etc.] [Tokotna link] **OR** Directly picked from [Sire/DS/SDD/etc.] [Tokotna link]</span>`
-              : '**Base coat from**: Guide Swatch',
+            this.useSemiCustom && this.usePedigreePapers
+              ? `**Base coat from**: ${selectedBaseCoats.map((option) => option.name).join(' / ')} <span class="text-danger">Swatch available due to ${escapeHtml(this.pedigreePapers || 'Pedigree Papers')}</span>`
+              : this.specialBaseCoat
+                ? `**Base coat from**: ${selectedBaseCoats.map((option) => option.name).join(' / ')} <span class="text-danger">Swatch available due to [Sire/DS/SDD/etc.] [Tokotna link] **OR** Directly picked from [Sire/DS/SDD/etc.] [Tokotna link]</span>`
+                : '**Base coat from**: Guide Swatch',
           ]),
       ...(this.formType === 'Soul Pool Form'
         ? [
             '**Items Using**:',
             '**-- Special**: ',
-            ...(this.usePotaRevive ? ['x1 PotA Token (Revive)'] : []),
-            ...(this.usePotaMarkings
+            ...(this.useSemiCustom ? ['x1 Semi Custom Tokota'] : []),
+            ...(!this.useSemiCustom && this.usePotaRevive ? ['x1 PotA Token (Revive)'] : []),
+            ...(!this.useSemiCustom && this.usePotaMarkings
               ? [
                   `x${this.potaTokenQuantity} PotA Token <span class="text-danger">(List all the added and/or removed markings)</span>`,
                 ]
               : []),
-            ...(this.genderChangeMethod === 'potaToken' ? ['x1 PotA Token (Gender Change)'] : []),
-            ...(this.genderChangeMethod === 'metamorphosisMixture'
+            ...(!this.useSemiCustom && this.genderChangeMethod === 'potaToken'
+              ? ['x1 PotA Token (Gender Change)']
+              : []),
+            ...(!this.useSemiCustom && this.genderChangeMethod === 'metamorphosisMixture'
               ? ['x1 Metamorphosis Mixture (Gender Change)']
               : []),
             ...(selectedAddedTraits.length > 0
@@ -962,8 +1385,9 @@ export class DCForms {
                   `x${selectedAddedTraits.length} SPW (${selectedAddedTraits.map((trait) => escapeHtml(trait.name)).join(', ')})`,
                 ]
               : []),
-            ...(this.useHpTokens ? ['x35 HP Tokens'] : []),
+            ...(this.useHpTokens ? ['x35 HP Token'] : []),
             '**-- Decor**:',
+            ...(this.usePedigreePapers ? ['x1 ' + this.pedigreePapers] : []),
             ...selectedDecor.map(
               (option) =>
                 `x${option.quantity} ${escapeHtml(option.name)} <span class="text-danger">(Decor Comment Here)</span>`,
@@ -971,7 +1395,7 @@ export class DCForms {
             '',
             '**Remove/Buy for You?**:  <span class="text-danger">Yes/No</span> ([See description](https://tokotna.com/tokopedia/index.php?name=Design+Central+Rules#spbuy))',
             '',
-            ...(this.usePotaRevive || this.usePotaMarkings
+            ...(!this.useSemiCustom && (this.usePotaRevive || this.usePotaMarkings)
               ? [
                   '<span class="text-danger">PotAing Double Merle? [Add these lines to your form](https://tokotna.com/tokopedia/index.php?name=Design+Central+Rules#mrlmrl)</span>',
                 ]
